@@ -249,8 +249,14 @@
   }
 
   function empezar(ev) {
-    limpiarArrastre();   // un segundo dedo (zoom) no deja el fantasma colgado
-    if (!ev.isPrimary) return;
+    // Un segundo dedo (zoom) aborta el arrastre: ni fantasma colgado ni clic
+    // pendiente del primero. La siguiente pulsación primaria empieza limpia.
+    const abortado = limpiarArrastre();
+    if (ev.isPrimary) huboArrastre = false;
+    else {
+      if (abortado) huboArrastre = true;
+      return;
+    }
     if (GS) return; // solo durante el reparto
     const ficha = ev.target.closest(".dealtile");
     if (!ficha) return;
@@ -301,7 +307,10 @@
   function soltar(ev) {
     const a = limpiarArrastre();
     if (!a) return;
-    if (ev.type === "pointercancel") return; // gesto abortado (zoom): nada cambia
+    if (ev.type === "pointercancel") { // gesto abortado (zoom): nada cambia
+      huboArrastre = true;
+      return;
+    }
     const { k, movido, desdeBanda } = a;
     huboArrastre = movido;
 
