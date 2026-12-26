@@ -40,12 +40,16 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 | `nube.test.js` | enlace para compartir partidas |
 | `partida.test.js` | formato de partida, texto y validación |
 | `pensada.test.js` | cálculo de la pensada de una jugada |
+| `piloto-taller.test.js` | cinco láminas del Taller (`tests/piloto/casos-taller.json`): integridad y comparación con el motor |
 | `sugerir-pensada.test.js` | pensada que acompaña a la sugerencia |
 | `sugerir.test.js` | sugeridor contra los ejercicios del Taller |
 
 `lectura-pensadas` y `sugerir` terminan siempre con código 0: hay que leer su
 salida. En `lectura-pensadas` hay hoy una comprobación que sale como `FALLA`
 («cada nota lleva el sistema con el que se jugo»).
+
+`piloto-taller` solo falla por integridad. Las diferencias entre el motor y el
+Taller las lista al final, para arbitraje: no cuentan como error ni como acierto.
 
 `tests/calibrar.js`, `tests/mecanismo.js` y `tests/torneo.js` no son pruebas:
 miden y reportan. La interfaz no tiene tests.

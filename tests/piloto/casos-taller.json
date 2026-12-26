@@ -1,0 +1,591 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "version": 1,
+      "id": "taller-practica-l03",
+      "fuente": {
+        "archivo": "Taller_de_domino_practica.pptx",
+        "lamina": 3,
+        "titulo": "Taller de Dominó Práctica",
+        "texto_literal": "Con cual y como sale A / Cual y como juega B / A: 1-1 1-2 1-3 1-4 0-5 0-6 2-4 / B: 1-0 1-5 1-6 6-2 6-6 6-5 3-3",
+        "notas_literales": "DOBLE EN CUARTA / A 1-1 SPP / B 1-6 SPP MAS IMPORTANTE INDICAR LOS 6"
+      },
+      "tipo": "salida-y-respuesta",
+      "conceptos": ["salida", "doble en cuarta", "respuesta a la salida"],
+      "salidor": "A",
+      "tanteo": null,
+      "sistemas": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null
+      },
+      "manos": {
+        "A": {
+          "fichas": ["1-1", "1-2", "1-3", "1-4", "0-5", "0-6", "2-4"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 31,
+            "cuantitativa": "baja",
+            "cualitativa": [],
+            "dobles": ["1-1"],
+            "fallas": [],
+            "fichas_por_palo": { "0": 2, "1": 4, "2": 2, "3": 1, "4": 2, "5": 1, "6": 1 }
+          }
+        },
+        "B": {
+          "fichas": ["1-0", "1-5", "1-6", "6-2", "6-6", "6-5", "3-3"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 51,
+            "cuantitativa": "alta",
+            "cualitativa": ["regular"],
+            "dobles": ["6-6", "3-3"],
+            "fallas": [4],
+            "fichas_por_palo": { "0": 1, "1": 3, "2": 1, "3": 1, "4": 0, "5": 2, "6": 4 }
+          }
+        },
+        "C": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        },
+        "D": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        }
+      },
+      "historia": [],
+      "decisiones": [
+        {
+          "id": "taller-practica-l03-a",
+          "tras": 0,
+          "jugador": "A",
+          "pregunta": "Con cuál y cómo sale A",
+          "etiquetas": {
+            "momento": ["salida"],
+            "posicion": ["salidor"],
+            "sistema": [],
+            "calidad_mano": [],
+            "cantidad_mano": ["baja"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": ["SPP"],
+            "principio": [],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "1-1",
+            "castiga": null,
+            "genera": null,
+            "puntas_resultantes": [1, 1],
+            "pensada": "SPP",
+            "pensada_duracion": null,
+            "tambien_admite": [],
+            "explicacion_literal": "DOBLE EN CUARTA",
+            "principio": null,
+            "criterio_literal": "DOBLE EN CUARTA"
+          }
+        },
+        {
+          "id": "taller-practica-l03-b",
+          "tras": 1,
+          "jugador": "B",
+          "pregunta": "Cuál y cómo juega B",
+          "etiquetas": {
+            "momento": ["primera-vuelta"],
+            "posicion": ["segundo"],
+            "sistema": [],
+            "calidad_mano": ["regular"],
+            "cantidad_mano": ["alta"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": ["SPP"],
+            "principio": ["indicar-lo-que-se-tiene"],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "1-6",
+            "castiga": 1,
+            "genera": 6,
+            "puntas_resultantes": [6, 1],
+            "pensada": "SPP",
+            "pensada_duracion": null,
+            "tambien_admite": [],
+            "explicacion_literal": "MAS IMPORTANTE INDICAR LOS 6",
+            "principio": {
+              "texto": "Indicar lo que se tiene",
+              "fuente": "Taller_de_domino_teoria.pptx, lámina 10, principio 4",
+              "nota": "La lámina de práctica no numera el principio: se enlaza por su propia palabra («indicar» o «mostrando»). Por validar."
+            },
+            "criterio_literal": "MAS IMPORTANTE INDICAR LOS 6"
+          }
+        }
+      ],
+      "ambiguedades": [
+        "La lámina no declara el sistema de ningún jugador.",
+        "La lámina no da el tanteo.",
+        "La pregunta de B se responde sobre la salida que da el propio Taller (1-1 SPP).",
+        "B juega 1-6 SPP: la lámina no dice si la pensada habla del 1 que castiga o del 6 que genera."
+      ],
+      "validacion_andy": "pendiente"
+    },
+    {
+      "version": 1,
+      "id": "taller-practica-l15",
+      "fuente": {
+        "archivo": "Taller_de_domino_practica.pptx",
+        "lamina": 15,
+        "titulo": "Taller de Dominó Práctica",
+        "texto_literal": "Salidas complicadas: Cual, como y por que? / A: 6-6 5-5 4-4 0-1 0-0 0-2 2-3",
+        "notas_literales": "A:6-6 cpp larga"
+      },
+      "tipo": "salida-complicada",
+      "conceptos": ["salida", "salidas complicadas"],
+      "salidor": "A",
+      "tanteo": null,
+      "sistemas": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null
+      },
+      "manos": {
+        "A": {
+          "fichas": ["6-6", "5-5", "4-4", "0-1", "0-0", "0-2", "2-3"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 38,
+            "cuantitativa": "media",
+            "cualitativa": [],
+            "dobles": ["6-6", "5-5", "4-4", "0-0"],
+            "fallas": [],
+            "fichas_por_palo": { "0": 3, "1": 1, "2": 2, "3": 1, "4": 1, "5": 1, "6": 1 }
+          }
+        },
+        "B": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        },
+        "C": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        },
+        "D": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        }
+      },
+      "historia": [],
+      "decisiones": [
+        {
+          "id": "taller-practica-l15-a",
+          "tras": 0,
+          "jugador": "A",
+          "pregunta": "Salidas complicadas: ¿cuál, cómo y por qué?",
+          "etiquetas": {
+            "momento": ["salida"],
+            "posicion": ["salidor"],
+            "sistema": [],
+            "calidad_mano": [],
+            "cantidad_mano": ["media"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": ["CPP"],
+            "principio": [],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "6-6",
+            "castiga": null,
+            "genera": null,
+            "puntas_resultantes": [6, 6],
+            "pensada": "CPP",
+            "pensada_duracion": "larga",
+            "tambien_admite": [],
+            "explicacion_literal": null,
+            "principio": null,
+            "criterio_literal": null
+          }
+        }
+      ],
+      "ambiguedades": [
+        "La lámina no declara el sistema de ningún jugador.",
+        "La lámina no da el tanteo.",
+        "La lámina pregunta «por qué» y las notas no lo responden: la explicación queda vacía.",
+        "«cpp larga»: la lámina no dice qué informa que la pensada sea larga."
+      ],
+      "validacion_andy": "pendiente"
+    },
+    {
+      "version": 1,
+      "id": "taller-practica-l19",
+      "fuente": {
+        "archivo": "Taller_de_domino_practica.pptx",
+        "lamina": 19,
+        "titulo": "Partidas fuera de la caja. Pegar a su salida",
+        "texto_literal": "A: 5-5 5-4 5-1 5-2 6-2 0-1 2-3 / A Sale con 5-5 SPP / B: 5-3 / C: 3-3 SPP / D: 3-6 SPP / Cual es la jugada correcta de A en la Segunda vuelta?",
+        "notas_literales": "5-2 o quiza 5-1. pero si no tuiviese otro 2 mejor 5-1 para no quedarse mingo con el 2-6"
+      },
+      "tipo": "pegar-a-su-salida",
+      "conceptos": ["pegar a su salida", "segunda vuelta"],
+      "salidor": "A",
+      "tanteo": null,
+      "sistemas": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null
+      },
+      "manos": {
+        "A": {
+          "fichas": ["5-5", "5-4", "5-1", "5-2", "6-2", "0-1", "2-3"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 46,
+            "cuantitativa": "media",
+            "cualitativa": [],
+            "dobles": ["5-5"],
+            "fallas": [],
+            "fichas_por_palo": { "0": 1, "1": 2, "2": 3, "3": 1, "4": 1, "5": 4, "6": 1 }
+          }
+        },
+        "B": {
+          "fichas": ["5-3"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "C": {
+          "fichas": ["3-3"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "D": {
+          "fichas": ["3-6"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        }
+      },
+      "historia": [
+        {
+          "jugador": "A",
+          "ficha": "5-5",
+          "castiga": null,
+          "pensada": "SPP"
+        },
+        {
+          "jugador": "B",
+          "ficha": "5-3",
+          "castiga": 5,
+          "pensada": null
+        },
+        {
+          "jugador": "C",
+          "ficha": "3-3",
+          "castiga": 3,
+          "pensada": "SPP"
+        },
+        {
+          "jugador": "D",
+          "ficha": "3-6",
+          "castiga": 3,
+          "pensada": "SPP"
+        }
+      ],
+      "decisiones": [
+        {
+          "id": "taller-practica-l19-a",
+          "tras": 4,
+          "jugador": "A",
+          "pregunta": "¿Cuál es la jugada correcta de A en la segunda vuelta?",
+          "etiquetas": {
+            "momento": ["segunda-vuelta"],
+            "posicion": ["salidor"],
+            "sistema": [],
+            "calidad_mano": [],
+            "cantidad_mano": ["media"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": [],
+            "principio": [],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "5-2",
+            "castiga": 5,
+            "genera": 2,
+            "puntas_resultantes": [2, 6],
+            "pensada": null,
+            "pensada_duracion": null,
+            "tambien_admite": [
+              {
+                "ficha": "5-1",
+                "castiga": 5,
+                "genera": 1,
+                "puntas_resultantes": [1, 6],
+                "matiz_literal": "o quiza 5-1"
+              }
+            ],
+            "explicacion_literal": "5-2 o quiza 5-1. pero si no tuiviese otro 2 mejor 5-1 para no quedarse mingo con el 2-6",
+            "principio": null,
+            "criterio_literal": "si no tuiviese otro 2 mejor 5-1 para no quedarse mingo con el 2-6"
+          }
+        }
+      ],
+      "ambiguedades": [
+        "La lámina no declara el sistema de ningún jugador.",
+        "La lámina no da el tanteo.",
+        "La respuesta no dice con qué pensada juega A.",
+        "La lámina no dice con qué pensada jugó B el 5-3.",
+        "«o quizá 5-1»: no se aclara si vale lo mismo que 5-2 o es segunda opción."
+      ],
+      "validacion_andy": "pendiente"
+    },
+    {
+      "version": 1,
+      "id": "taller-practica-l20",
+      "fuente": {
+        "archivo": "Taller_de_domino_practica.pptx",
+        "lamina": 20,
+        "titulo": "Pegar con la falla",
+        "texto_literal": "A: Sale con 3-3 / B: Pasa / C: 3-1 / D: 1-6 1-4 3-6 3-2 3-5 4-4 2-5 / Cual es la jugada correcta de D?",
+        "notas_literales": "3-6 / Que pasaria si es 3-0 en vez de 3-6. peligroso el 3-0"
+      },
+      "tipo": "pegar-con-la-falla",
+      "conceptos": ["pegar con la falla"],
+      "salidor": "A",
+      "tanteo": null,
+      "sistemas": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null
+      },
+      "manos": {
+        "A": {
+          "fichas": ["3-3"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "B": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina solo dice que pasa: no tiene treses",
+          "clasificacion": null
+        },
+        "C": {
+          "fichas": ["3-1"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "D": {
+          "fichas": ["1-6", "1-4", "3-6", "3-2", "3-5", "4-4", "2-5"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 49,
+            "cuantitativa": "media",
+            "cualitativa": ["regular"],
+            "dobles": ["4-4"],
+            "fallas": [0],
+            "fichas_por_palo": { "0": 0, "1": 2, "2": 2, "3": 3, "4": 2, "5": 2, "6": 2 }
+          }
+        }
+      },
+      "historia": [
+        {
+          "jugador": "A",
+          "ficha": "3-3",
+          "castiga": null,
+          "pensada": null
+        },
+        {
+          "jugador": "B",
+          "pasa": true
+        },
+        {
+          "jugador": "C",
+          "ficha": "3-1",
+          "castiga": 3,
+          "pensada": null
+        }
+      ],
+      "decisiones": [
+        {
+          "id": "taller-practica-l20-d",
+          "tras": 3,
+          "jugador": "D",
+          "pregunta": "¿Cuál es la jugada correcta de D?",
+          "etiquetas": {
+            "momento": ["primera-vuelta"],
+            "posicion": ["cuarto"],
+            "sistema": [],
+            "calidad_mano": ["regular"],
+            "cantidad_mano": ["media"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": [],
+            "principio": [],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "3-6",
+            "castiga": 3,
+            "genera": 6,
+            "puntas_resultantes": [6, 1],
+            "pensada": null,
+            "pensada_duracion": null,
+            "tambien_admite": [],
+            "explicacion_literal": null,
+            "principio": null,
+            "criterio_literal": null
+          }
+        }
+      ],
+      "ambiguedades": [
+        "La lámina no declara el sistema de ningún jugador.",
+        "La lámina no da el tanteo.",
+        "La respuesta no dice con qué pensada juega D.",
+        "La lámina no dice con qué pensada salió A ni con cuál jugó C.",
+        "Las notas no explican por qué 3-6: la explicación queda vacía."
+      ],
+      "validacion_andy": "pendiente",
+      "variantes": [
+        {
+          "id": "taller-practica-l20-v1",
+          "texto_literal": "Que pasaria si es 3-0 en vez de 3-6. peligroso el 3-0",
+          "cambio": {
+            "jugador": "D",
+            "quita": "3-6",
+            "pone": "3-0"
+          },
+          "respuesta": null,
+          "nota": "El Taller avisa de que el 3-0 es peligroso, pero no dice qué jugar."
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "taller-practica-l24",
+      "fuente": {
+        "archivo": "Taller_de_domino_practica.pptx",
+        "lamina": 24,
+        "titulo": "Pegar a la salida del compañero",
+        "texto_literal": "A: Sale con 2-2 / B: 2-1 / C: 2-3 3-3 3-4 3-0 1-5 1-6 0-4 / Cual y como debe jugar C?",
+        "notas_literales": "2-3 SPP mostrando los 3"
+      },
+      "tipo": "pegar-a-la-salida-del-companero",
+      "conceptos": ["pegar a la salida del compañero"],
+      "salidor": "A",
+      "tanteo": null,
+      "sistemas": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null
+      },
+      "manos": {
+        "A": {
+          "fichas": ["2-2"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "B": {
+          "fichas": ["2-1"],
+          "completa": false,
+          "nota": "la lámina solo da las fichas que juega",
+          "clasificacion": null
+        },
+        "C": {
+          "fichas": ["2-3", "3-3", "3-4", "3-0", "1-5", "1-6", "0-4"],
+          "completa": true,
+          "clasificacion": {
+            "puntos": 38,
+            "cuantitativa": "media",
+            "cualitativa": [],
+            "dobles": ["3-3"],
+            "fallas": [],
+            "fichas_por_palo": { "0": 2, "1": 2, "2": 1, "3": 4, "4": 2, "5": 1, "6": 1 }
+          }
+        },
+        "D": {
+          "fichas": [],
+          "completa": false,
+          "nota": "la lámina no da esta mano",
+          "clasificacion": null
+        }
+      },
+      "historia": [
+        {
+          "jugador": "A",
+          "ficha": "2-2",
+          "castiga": null,
+          "pensada": null
+        },
+        {
+          "jugador": "B",
+          "ficha": "2-1",
+          "castiga": 2,
+          "pensada": null
+        }
+      ],
+      "decisiones": [
+        {
+          "id": "taller-practica-l24-c",
+          "tras": 2,
+          "jugador": "C",
+          "pregunta": "¿Cuál y cómo debe jugar C?",
+          "etiquetas": {
+            "momento": ["primera-vuelta"],
+            "posicion": ["tercero"],
+            "sistema": [],
+            "calidad_mano": [],
+            "cantidad_mano": ["media"],
+            "calidad_pareja": [],
+            "cantidad_pareja": [],
+            "pensada": ["SPP"],
+            "principio": ["indicar-lo-que-se-tiene"],
+            "origen": ["taller"]
+          },
+          "respuesta": {
+            "ficha": "2-3",
+            "castiga": 2,
+            "genera": 3,
+            "puntas_resultantes": [3, 1],
+            "pensada": "SPP",
+            "pensada_duracion": null,
+            "tambien_admite": [],
+            "explicacion_literal": "mostrando los 3",
+            "principio": {
+              "texto": "Indicar lo que se tiene",
+              "fuente": "Taller_de_domino_teoria.pptx, lámina 10, principio 4",
+              "nota": "La lámina de práctica no numera el principio: se enlaza por su propia palabra («indicar» o «mostrando»). Por validar."
+            },
+            "criterio_literal": "mostrando los 3"
+          }
+        }
+      ],
+      "ambiguedades": [
+        "La lámina no declara el sistema de ningún jugador.",
+        "La lámina no da el tanteo.",
+        "La lámina no dice con qué pensada salió A ni con cuál jugó B."
+      ],
+      "validacion_andy": "pendiente"
+    }
+  ]
+}
