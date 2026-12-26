@@ -1,36 +1,70 @@
-# Simulador de Dominó (por parejas) — módulo independiente
+# Simulador didáctico de dominó por parejas
 
-Módulo **autónomo** de simulación/análisis de dominó doble-6 por parejas.
-Está pensado para **correr solo** (PWA instalable, offline) **o** enchufarse
-como **add-on** dentro de la app de torneos *dominopro* (ver `INTEGRATION.md`).
+App para aprender a jugar dominó doble-6 en pareja: repartir y jugar una mano
+sobre la mesa, analizarla, pedir una sugerencia con sus razones, guardar
+partidas y convertir jugadas en ejercicios.
 
-Es una única página sin dependencias externas ni build: HTML + CSS + JS en
-`index.html`, más el manifest, el service worker y los iconos para PWA.
+Es una app didáctica separada de DominoPro (torneos), parte del mismo
+ecosistema y pensada para los mismos usuarios. Hoy funciona en local y sin
+conexión, sin cuentas ni servidor: lo que guardas se queda en el dispositivo.
+La nube con cuenta vendrá después.
 
-## Contenido
+Se publica con GitHub Pages desde `main`:
+https://andywiesner-netizen.github.io/dominopro-simulator/
 
-- `index.html` — la app (asistente en vivo, simulador de mesa, IA, Monte Carlo, guardar/cargar).
-- `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` — PWA (instalable + offline).
-- `INTEGRATION.md` — cómo embeberlo en dominopro y el contrato de API para guardar partidas.
+## Abrirla en local
 
-## Correr solo (standalone)
+HTML, CSS y JavaScript sin build ni dependencias. Basta un servidor estático:
 
-Sirve la carpeta como estático (cualquier host):
+```bash
+python3 -m http.server 8080
+```
 
-- GitHub Pages: sube estos archivos a la raíz del repo/rama de Pages → queda en tu URL.
-- Local para probar: `python3 -m http.server 8080` dentro de esta carpeta → http://localhost:8080/
-  (el service worker necesita http/https; con `file://` la app funciona pero no se registra el SW.)
+Y abrir http://localhost:8080/. En Windows también vale `scripts/serve.ps1`.
+Con `file://` no se registra el service worker, así que no hay modo sin conexión.
 
-Instalar como app: en Android/Chrome "Instalar app"; en iPhone/Safari Compartir → "Añadir a pantalla de inicio".
+## Tests
 
-> Al publicar una versión nueva de `index.html`, incrementa la versión de caché en `sw.js`
-> (`domino-vN`) para que los dispositivos instalados se actualicen.
+Hace falta Node; no hay nada que instalar. Desde la raíz del repo, en bash:
 
-## Diseño de acoplamiento (importante)
+```bash
+for f in tests/*.test.js; do echo "== $f"; node "$f"; done
+```
 
-Para que sirva "sola o como add-on":
+| Suite | Qué cubre |
+|---|---|
+| `clasificacion.test.js` | ejes, temas y filtros de la clasificación |
+| `combinado.test.js` | lectura del sistema combinado |
+| `creencia.test.js` | deducción del sistema que usa cada jugador |
+| `lectura-pensadas.test.js` | lectura de las pensadas (CPP/SPP) |
+| `nube.test.js` | enlace para compartir partidas |
+| `partida.test.js` | formato de partida, texto y validación |
+| `pensada.test.js` | cálculo de la pensada de una jugada |
+| `sugerir-pensada.test.js` | pensada que acompaña a la sugerencia |
+| `sugerir.test.js` | sugeridor contra los ejercicios del Taller |
 
-1. **No depende del frontend de dominopro** (cero imports cruzados). Se integra por iframe o ruta.
-2. **Funciona 100% local/offline** por defecto (guardados en `localStorage`).
-3. Si el host le inyecta una configuración de backend (`window.DOMINOPRO`), entonces
-   **usa la API de dominopro** para guardar/leer partidas. Ver `INTEGRATION.md`.
+`lectura-pensadas` y `sugerir` terminan siempre con código 0: hay que leer su
+salida. En `lectura-pensadas` hay hoy una comprobación que sale como `FALLA`
+(«cada nota lleva el sistema con el que se jugo»).
+
+`tests/calibrar.js`, `tests/mecanismo.js` y `tests/torneo.js` no son pruebas:
+miden y reportan. La interfaz no tiene tests.
+
+## Estructura
+
+- `index.html`, `styles.css`, `reparto.css` — página y estilos.
+- `engine.js` — reglas de la mesa, jugadas legales e IA que ve las cuatro manos.
+- `conocimiento.js` — criterios del Taller: análisis de mano, salida, pensadas y sugeridor.
+- `clasificacion.js` — ejes y temas con que se clasifican partidas y ejercicios.
+- `partida.js` — la partida como JSON y como texto, y su validación.
+- `ejercicios.js` — un ejercicio como partida recortada hasta una decisión.
+- `torneo.js` — partidas simuladas entre jugadores movidos por el sugeridor.
+- `nube.js` — compartir una partida dentro del enlace; hoy sin servidor.
+- `ui.js` — la interfaz: mesa, paneles, biblioteca y ejercicios.
+- `reparto.js` — reparto de las fichas sobre la mesa; se carga después de `ui.js`.
+- `sw.js` — service worker: guarda la app para usarla sin conexión.
+
+Al añadir un archivo que cargue `index.html`, añádelo también a `ASSETS` en
+`sw.js`. Al publicar cambios, sube allí la versión de caché (`domino-vN`).
+
+Más detalle en `DEPLOY.md`, `INTEGRATION.md` y `scripts/README.md`.

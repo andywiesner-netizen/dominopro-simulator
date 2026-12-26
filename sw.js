@@ -1,11 +1,11 @@
 ﻿/* Service worker: cachea la app para que funcione sin conexiÃ³n.
-   Al subir una versiÃ³n nueva sube el numero: 'domino-v13' -> 'domino-v13', etc.
+   Al subir una versiÃ³n nueva sube el numero: 'domino-v14' -> 'domino-v14', etc.
    Si no, los dispositivos que ya tienen la app instalada se quedan con
    la version vieja. scripts/bump-sw.ps1 lo hace solo. */
-const CACHE = "domino-v13";
+const CACHE = "domino-v14";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./engine.js", "./conocimiento.js", "./clasificacion.js", "./partida.js",
-  "./ejercicios.js", "./torneo.js", "./nube.js", "./ui.js",
+  "./ejercicios.js", "./torneo.js", "./nube.js", "./ui.js", "./reparto.js", "./reparto.css",
   "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"
 ];
