@@ -129,11 +129,16 @@ for (const c of casos) for (const d of c.decisiones) {
   // si la lámina no dice cómo se salió, cuánto cambia el motor según se suponga
   if (h.length && !h[0].pensada) ["SPP", "CPP"].forEach(p => {
     const f = sugiere("ninguno", p).recomendada;
-    console.log("  si " + h[0].jugador + " hubiera salido " + p + " (la lámina no lo dice) -> " + f.ficha + " · " + f.puntos + " ptos");
+    console.log("  si " + h[0].jugador + " hubiera salido " + p + " (la lámina no lo dice) -> " + f.ficha + " · " + f.puntos + " ptos · ficha " +
+      (validas.includes(norm(f.ficha)) ? "coincide" : "DIFIERE"));
   });
 }
 console.log("\n=== discrepancias para Andy: " + difieren.length + " ===");
 difieren.forEach(x => console.log("  · " + x));
+const arbitrajes = casos.flatMap(c => c.arbitrajes || []);
+console.log("\n=== ya arbitradas: " + arbitrajes.length + " ===");
+arbitrajes.forEach(a => console.log("  · " + a.decision + " · " + a.arbitro + ": " + a.ficha +
+  " (salida " + a.vale_si_la_salida_fue.join(" o ") + ") · «" + a.texto_literal + "»"));
 
 console.log(fallos ? "\n" + fallos + " FALLOS de integridad" : "\nIntegridad correcta");
 process.exit(fallos ? 1 : 0);

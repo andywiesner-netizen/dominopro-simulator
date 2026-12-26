@@ -583,9 +583,19 @@
       "ambiguedades": [
         "La lámina no declara el sistema de ningún jugador.",
         "La lámina no da el tanteo.",
-        "La lámina no dice con qué pensada salió A ni con cuál jugó B."
+        "La lámina no dice con qué pensada salió A (Andy: es irrelevante, ver arbitrajes) ni con cuál jugó B."
       ],
-      "validacion_andy": "pendiente"
+      "validacion_andy": "ficha-validada",
+      "arbitrajes": [
+        {
+          "decision": "taller-practica-l24-c",
+          "arbitro": "Andy",
+          "fecha": "2026-12-26",
+          "ficha": "2-3",
+          "vale_si_la_salida_fue": ["SPP", "CPP"],
+          "texto_literal": "Es irrelevante si salio SPP o CPP. la jugada debe ser la misma el 2'3. CPP es mas claro aun que esa es la jugada"
+        }
+      ]
     }
   ]
 }
