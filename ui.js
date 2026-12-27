@@ -698,10 +698,11 @@ function bloqueSalida(sal){
   </div>`;
 }
 /* Qué quiere decir cada etiqueta: la misma condición con que la pone
-   analizarMano (conocimiento.js), en palabras. El Taller define Mala, Regular
-   y Buena; Poderosa y Equilibrada solo las nombra: su condición es de la app y
-   se dice así. */
-const ETIQUETAS_TALLER=["Mala","Regular","Buena"];
+   analizarMano (conocimiento.js), en palabras. Mala, Regular y Buena salen
+   de la teoría del Taller; Poderosa la definió Andy (desde 4 de un palo).
+   Equilibrada aún no aplica su definición (sin fallas y máximo 3 de un palo):
+   aquí la condición es de la app y se dice así. */
+const ETIQUETAS_TALLER=["Mala","Regular","Buena","Poderosa"];
 const TXT_ETIQUETA={
   Mala:"2 o más dobles y 2 o más fallas",
   Regular:"2 dobles, 2 fallas, o un doble y una falla",
