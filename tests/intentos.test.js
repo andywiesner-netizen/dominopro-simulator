@@ -47,6 +47,7 @@ t("irse de la falla es del Taller", I.fuenteDe({ principio: "falla", texto: "se 
 ["llave", "seguro", "puntos", "proteccion", "dejar correr", "algo nuevo"].forEach(p =>
   t("'" + p + "' no se atribuye al Taller", I.fuenteDe({ principio: p, texto: "x" }).origen === "app"));
 t("'te deja respuesta' tampoco", I.fuenteDe({ principio: "falla", texto: "te deja respuesta por una punta" }).origen === "app");
+t("la razon de salida tampoco", I.fuenteDe({ principio: "salida", texto: "Tienes 3 dobles: sale el mas alto para descargarlo" }).origen === "app");
 const mixta = ia.opciones.find(o => o.castiga !== null && o.ficha.split("-")[0] !== o.ficha.split("-")[1]);
 eq("de un combinado se dan las dos lecturas", mixta.pensadas.map(p => p.sistema), ["moderno", "clasico"]);
 const iaSal = I.opcionesIA(salida);

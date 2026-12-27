@@ -71,8 +71,8 @@ const Intentos = (function () {
     // "falla" lo usa el sugeridor para dos cosas; solo una es la del Taller
     if (p === "falla" && /^se va de la falla/.test(razon.texto || ""))
       return { origen: "taller", texto: "Taller, Teoría, lámina 12: «Irse de la falla»" };
-    if (p === "salida")
-      return { origen: "taller", texto: "Taller, Teoría, lámina 12: «La Salida». El detalle lo pone la app" };
+    /* "salida" tampoco: el asesor junta en un texto varias reglas suyas, y no
+       distingue cuales tienen lamina detras. */
     return deLaApp;
   }
   const conFuente = r => ({ texto: r.texto, principio: r.principio, peso: r.peso, fuente: fuenteDe(r) });
