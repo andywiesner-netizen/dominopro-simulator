@@ -115,6 +115,13 @@ console.log("         fuerza  -> " + porFuerza.notas[0].dice);
 console.log("         calidad -> " + porCalidad.notas[0].dice);
 
 const salidaCPP = [{ jugador: 0, ficha: "5-5", castiga: null, genera: [5], pensada: "CPP" }];
+const cppFuerza = leerPensadas(salidaCPP, { 0: { sistema: "clasico", salida: "fuerza" } });
+marca(cppFuerza.notas[0].dice === "a lo sumo le queda una mas de quintos, o tiene un juego malo" &&
+      cppFuerza.por[0].tieneMas.size === 0,
+  "por fuerza, salir CPP con doble: a lo sumo una mas, o juego malo; no 'tiene mas'", cppFuerza.notas[0].dice);
+const enPartida = [{ jugador: 0, ficha: "5-5", castiga: 5, genera: [5], punta: "D", pensada: "CPP" }];
+marca(leerPensadas(enPartida, { 0: "clasico" }).por[0].tieneMas.has(5),
+  "el doble jugado durante la mano se lee como siempre");
 marca(leerPensadas(salidaCPP, { 0: { sistema: "clasico", salida: "calidad" } }).por[0].juego === "malo",
   "por calidad, salir CPP declara juego malo o complicado");
 

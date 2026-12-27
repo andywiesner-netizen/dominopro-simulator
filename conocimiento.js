@@ -637,18 +637,23 @@ function leerPensadas(secuencia, sistemas, opciones) {
       por[s.jugador].juego = s.pensada === "SPP" ? "bueno" : "malo";
       dice = s.pensada === "SPP" ? "salio declarando buen juego"
                                  : "salio declarando juego malo o complicado";
-    } else if (doble && !(esSalida && s.pensada === "SPP")) {
-      /* Los dos sistemas dicen lo mismo: lectura firme, sin ambiguedad. Salir
-         SPP con un doble no entra aqui: es salir sin pensada previa, no "no me
-         quedan mas" (Practica, lamina 3: 1-1 SPP con cuatro unos). */
+    } else if (doble && !esSalida) {
+      // los dos sistemas dicen lo mismo: lectura firme, sin ambiguedad
       n = t[0]; coinciden = true;
       if (s.pensada === "CPP") { anota(s.jugador, "tieneMas", n, 1); dice = "tiene mas " + NOMBRE_PALO[n]; }
       else { anota(s.jugador, "noTiene", n, 1); dice = "no le quedan mas " + NOMBRE_PALO[n]; }
     } else if (esSalida) {
-      /* Salida por fuerza, mixta o con doble SPP: la marca del asesor habla del acompañamiento
+      /* Salir con un doble por fuerza no se lee como un doble en partida:
+         · SPP es salir sin pensada previa, no "no me quedan mas" (Practica,
+           lamina 3: 1-1 SPP con cuatro unos);
+         · CPP dice que a lo sumo tiene uno mas, o que lleva juego malo (Andy).
+           Son dos posibilidades: se cuenta, pero no puntua.
+         Salida mixta por fuerza: la marca del asesor habla del acompañamiento
          de la ficha con la que sale, no de un numero de la mesa, asi que no se
          le atribuye un palo concreto. Se deja la nota y nada mas. */
-      dice = s.pensada === "SPP" ? "salio sin pensada previa" : "salio con pensada previa";
+      dice = s.pensada === "SPP" ? "salio sin pensada previa"
+        : doble ? "a lo sumo le queda una mas de " + NOMBRE_PALO[t[0]] + ", o tiene un juego malo"
+        : "salio con pensada previa";
     } else if (deduce) {
       const pm0 = pesoModernoEn(avance, dominio);
       // con creencia, el reparto sale de ella; si no, de la doctrina
