@@ -249,14 +249,11 @@
   }
 
   function empezar(ev) {
-    // Un segundo dedo (zoom) aborta el arrastre: ni fantasma colgado ni clic
-    // pendiente del primero. La siguiente pulsación primaria empieza limpia.
-    const abortado = limpiarArrastre();
-    if (ev.isPrimary) huboArrastre = false;
-    else {
-      if (abortado) huboArrastre = true;
-      return;
-    }
+    // Un segundo dedo (zoom) aborta el gesto, hubiera arrastre o no: ni fantasma
+    // colgado ni clic pendiente. La siguiente pulsación primaria empieza limpia.
+    limpiarArrastre();
+    huboArrastre = !ev.isPrimary;
+    if (!ev.isPrimary) return;
     if (GS) return; // solo durante el reparto
     const ficha = ev.target.closest(".dealtile");
     if (!ficha) return;

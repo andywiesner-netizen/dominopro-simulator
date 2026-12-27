@@ -41,11 +41,19 @@ function poner(ends, x) {
   const n = ends.slice(); n[i] = a === x.castiga ? b : a;
   return { ends: n, punta: i === 0 ? "I" : "D" };
 }
+const quedan = (caso, j, puestas) => caso.manos[j].fichas.map(norm).filter(f => !puestas.has(f));
 function mesaAntes(caso, d) {
-  let ends = null; const jug = [];
+  let ends = null; const jug = [], puestas = new Set();
   historiaDe(caso, d).forEach((x, i) => {
     if (J[(J.indexOf(caso.salidor) + i) % 4] !== x.jugador) throw new Error("no le toca a " + x.jugador);
-    if (x.pasa) { jug.push({ jugador: J.indexOf(x.jugador), paso: true }); return; }
+    if (x.pasa) {
+      // de una mano parcial solo se sabe lo que trae: con eso basta para pillar un pase ilegal
+      const pega = ends && quedan(caso, x.jugador, puestas).find(f => ends.some(e => f.includes(String(e))));
+      if (!ends || pega) throw new Error(x.jugador + " pasa" + (pega ? " teniendo " + pega : " en la salida"));
+      jug.push({ jugador: J.indexOf(x.jugador), paso: true }); return;
+    }
+    if (puestas.has(norm(x.ficha))) throw new Error(x.ficha + " ya está en la mesa");
+    puestas.add(norm(x.ficha));
     const r = poner(ends, x); ends = r.ends;
     jug.push({ jugador: J.indexOf(x.jugador), ficha: x.ficha, punta: r.punta, pensada: x.pensada });
   });
