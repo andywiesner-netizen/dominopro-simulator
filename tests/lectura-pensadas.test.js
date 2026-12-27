@@ -125,7 +125,7 @@ const secuencia = [
   { jugador: 1, ficha: "3-4", castiga: 3, genera: [4], pensada: "CPP", sistema: "clasico" },
   { jugador: 1, ficha: "4-6", castiga: 4, genera: [6], pensada: "SPP", sistema: "moderno" },
 ];
-const comb = leerPensadas(secuencia, { 1: { sistema: "combinado", combinado: { inicial: "moderno" } } });
+const comb = leerPensadas(secuencia, { 1: { sistema: "combinado" } });
 marca(comb.por[1].tieneMas.has(3), "la 1a, en clasico, habla del CASTIGADO (3)",
   "tieneMas=" + [...comb.por[1].tieneMas]);
 marca(comb.por[1].fuerte.has(6), "la 2a, en moderno, habla del GENERADO (6)",
@@ -136,14 +136,15 @@ marca(comb.notas[0].sistema === "clasico" && comb.notas[1].sistema === "moderno"
 marca(comb.notas.every(n => n.sistemaDeclarado === "combinado"),
   "y recuerda que el jugador juega combinado (para rotular \"combinado -> X\")");
 
-// sin sistema registrado (partida vieja) se usa el inicial de la config
+// sin sistema registrado no se supone ninguno: valen las dos lecturas, y el
+// "inicial" que traian las partidas viejas no inclina nada
 const sinRegistrar = [{ jugador: 1, ficha: "3-4", castiga: 3, genera: [4], pensada: "SPP" }];
-marca(leerPensadas(sinRegistrar, { 1: { sistema: "combinado", combinado: { inicial: "clasico" } } })
-        .por[1].noTiene.has(3),
-  "una jugada sin sistema registrado cae en el inicial (clasico)");
-marca(leerPensadas(sinRegistrar, { 1: { sistema: "combinado", combinado: { inicial: "moderno" } } })
-        .por[1].fuerte.has(4),
-  "y con inicial moderno, se lee por el generado");
+const lecturas = [{}, { inicial: "clasico" }, { inicial: "moderno" }].map(k =>
+  leerPensadas(sinRegistrar, { 1: { sistema: "combinado", combinado: k } }));
+marca(lecturas.every(l => l.por[1].noTiene.has(3) && l.por[1].fuerte.has(4)),
+  "una jugada sin sistema registrado se lee por el castigado y por el generado");
+marca(new Set(lecturas.map(l => JSON.stringify(l.notas))).size === 1,
+  "y el 'empieza clasico/moderno' de una partida vieja no cambia la lectura");
 
 // la forma vieja (una cadena por asiento) tiene que seguir valiendo
 marca(leerPensadas(sinRegistrar, { 1: "moderno" }).por[1].fuerte.has(4),

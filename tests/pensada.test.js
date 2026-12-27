@@ -58,7 +58,7 @@ t("sistema 'ninguno' explicito -> null", pensadaPara({ ficha: "5-4", numeroCasti
   mano: ["5-4"], sistema: "ninguno" }), null);
 // el valor por defecto paso a ser 'combinado', asi que no declararlo SI marca
 t("sin declarar sistema, el defecto es combinado y marca", pensadaPara({
-  ficha: "5-4", numeroCastigado: 5, numeroGenerado: 4, mano: ["5-4"] }) !== null, true);
+  ficha: "5-4", numeroCastigado: 5, numeroGenerado: 4, mano: ["5-4"], sistemaJugada: "clasico" }) !== null, true);
 t("ficha invalida -> null", pensadaPara({ ficha: "9-9", numeroCastigado: 1, numeroGenerado: 2, mano: [], sistema: "clasico" }), null);
 
 // pureza: no muta la mano
@@ -112,10 +112,14 @@ t("combinado jugando en moderno", comb("moderno"), "SPP");
 t("la misma ficha da pensadas DISTINTAS segun el sistema",
   comb("clasico") !== comb("moderno"), true);
 
-console.log("\n--- sin sistema registrado manda el inicial de la config ---");
-t("cae en su inicial clasico", comb(null, { sistema: "combinado", combinado: { inicial: "clasico" } }), "CPP");
-t("cae en su inicial moderno", comb(null, { sistema: "combinado", combinado: { inicial: "moderno" } }), "SPP");
-t("sin inicial declarado, el por defecto es moderno", comb(null, { sistema: "combinado" }), "SPP");
+/* Combinado hay uno solo: sin saber con cual informa, no se elige por el. */
+console.log("\n--- combinado sin decir con cual informa: no se supone ninguno ---");
+t("clasico y moderno discrepan: sin marca", comb(null), null);
+t("un 'empieza clasico' de una partida vieja no decide",
+  comb(null, { sistema: "combinado", combinado: { inicial: "clasico" } }), null);
+t("ni un 'empieza moderno'", comb(null, { sistema: "combinado", combinado: { inicial: "moderno" } }), null);
+t("si los dos dan la misma, esa es", pensadaPara({ ficha: "3-4", numeroCastigado: 3, numeroGenerado: 4,
+  mano: ["3-4", "3-0"], sistema: "combinado", jugadas: ["3-3"] }), "CPP");
 t("ninguno sigue sin dejar marca", comb("clasico", { sistema: "ninguno", salida: "calidad" }), null);
 
 /* ===== la salida es un eje aparte del sistema =====

@@ -276,9 +276,11 @@ function asesorSalida(misFichas) {
 
    · clasico: informa el numero que CASTIGA.
    · moderno: informa el numero que GENERA.
-   · combinado: el jugador decide EN CADA MOMENTO con cual juega. No hay regla
-     automatica de cambio: lo que vale es el sistema que quedo registrado al
-     hacer esa jugada; si no viene (partida vieja), el inicial de su config.
+   · combinado: es UNO solo, no "empieza clasico" o "empieza moderno". El
+     jugador sabe cuando y como informar y su compañero interpretarlo:
+     generalmente moderno al principio y clasico al final, sin ser regla ni
+     dogma. Si se anoto con cual informaba una jugada, vale eso; si no, no se
+     supone ninguno.
 
    La PENSADA DE SALIDA es un eje APARTE del sistema (§6) y, sobre todo, es UNA
    SOLA EN LA MESA: la salida es una, asi que el convenio no es de cada
@@ -303,32 +305,31 @@ function convenioSalida(deLaMesa, cfgJugador) {
   return CONVENIO_DEFECTO;
 }
 
-/* configJugador(c) -> {sistema, inicial, salida}
-   Acepta la forma vieja ("clasico") y la nueva ({sistema, combinado:{inicial},
-   salida}). Todos los campos nuevos son opcionales: lo que falte, por defecto.
-   Asi una partida guardada antes de esto se lee sin tocarla. */
+/* configJugador(c) -> {sistema, salida}
+   Acepta la forma vieja ("clasico") y la nueva ({sistema, salida}). Todos los
+   campos son opcionales: lo que falte, por defecto. Asi una partida guardada
+   antes de esto se lee sin tocarla. Las que traen combinado:{inicial} se leen
+   como combinado a secas: ese "empieza" no existe. */
 function configJugador(c) {
   /* Por defecto combinado: es lo que se juega en el alto nivel. `salida` ya no
      es del jugador; solo se conserva para leer partidas guardadas antes de
      moverlo a la mesa, y por eso nace en null. */
-  const d = { sistema: "combinado", inicial: "moderno", salida: null };
+  const d = { sistema: "combinado", salida: null };
   if (!c) return d;
   if (typeof c === "string") { if (SISTEMAS.includes(c)) d.sistema = c; return d; }
   if (SISTEMAS.includes(c.sistema)) d.sistema = c.sistema;
-  const ini = (c.combinado && c.combinado.inicial) || c.inicial;
-  if (ini === "clasico" || ini === "moderno") d.inicial = ini;
   if (SALIDAS.includes(c.salida)) d.salida = c.salida;
   return d;
 }
 
-/* Que sistema rige UNA jugada concreta. Para el combinado manda el que quedo
-   registrado al jugarla; si no viene, el inicial. Devuelve null si no juega
-   con sistema. */
+/* Que sistema rige UNA jugada concreta. Para el combinado, el que quedo
+   anotado al jugarla. Devuelve null si no juega con sistema o si es combinado
+   y no se sabe con cual informaba. */
 function sistemaEnJuego(cfg, sistemaJugada) {
   const c = configJugador(cfg);
   if (c.sistema === "ninguno") return null;
   if (c.sistema !== "combinado") return c.sistema;
-  return (sistemaJugada === "clasico" || sistemaJugada === "moderno") ? sistemaJugada : c.inicial;
+  return (sistemaJugada === "clasico" || sistemaJugada === "moderno") ? sistemaJugada : null;
 }
 
 /* pensadaPara({ficha, lado, numeroCastigado, numeroGenerado, mano, sistema,
@@ -336,7 +337,8 @@ function sistemaEnJuego(cfg, sistemaJugada) {
    mano = mi mano ANTES de jugar (incluye la ficha). jugadas = lo ya puesto en
    la mesa, para poder medir la fuerza adquirida.
    sistema  = "clasico" (forma vieja) o la config entera del jugador.
-   sistemaJugada = para un combinado, con cual juega ESTA jugada.
+   sistemaJugada = para un combinado, con cual informa ESTA jugada. Si no se
+   dice, solo hay marca cuando los dos sistemas dan la misma.
    salida   = convencion de salida, si se quiere forzar aparte de la config.
    Devuelve "CPP", "SPP" o null. */
 function pensadaPara(o) {
@@ -370,12 +372,17 @@ function pensadaPara(o) {
   if (t[0] === t[1]) return cuantas(t[0]) >= 2 ? "CPP" : "SPP";
 
   // Mixta en clasico: informa el numero castigado.
-  if (sistema === "clasico") return cuantas(o.numeroCastigado) >= 2 ? "CPP" : "SPP";
+  const enClasico = cuantas(o.numeroCastigado) >= 2 ? "CPP" : "SPP";
+  if (sistema === "clasico") return enClasico;
 
   // Mixta en moderno: informa el numero generado. SPP si tengo fuerza en el,
   // contando la ficha que juego (de origen o adquirida).
   const a = analizarMano(o.mano, o.jugadas || []);
-  return a.porPalo[o.numeroGenerado].fuerza ? "SPP" : "CPP";
+  const enModerno = a.porPalo[o.numeroGenerado].fuerza ? "SPP" : "CPP";
+  if (sistema === "moderno") return enModerno;
+
+  // Combinado sin saber con cual informa: no se elige por el.
+  return enClasico === enModerno ? enClasico : null;
 }
 
 /* ---------- leer a un combinado: deducir, no mirar la marca ----------
@@ -620,8 +627,9 @@ function leerPensadas(secuencia, sistemas, opciones) {
     const doble = t[0] === t[1];
     // la marca Clas/Mod solo vale para las jugadas del propio lector
     const propia = o.yo !== undefined && o.yo !== null && s.jugador === o.yo;
-    const deduce = !!cre || (cfg.sistema === "combinado" && !propia);
     const sis = sistemaEnJuego(cfg, propia ? s.sistema : null);
+    // sis null = combinado y no consta con cual informaba: las dos lecturas
+    const deduce = !!cre || (cfg.sistema === "combinado" && !sis);
 
     let n = null, dice = null, opcs = null, coinciden = false;
 

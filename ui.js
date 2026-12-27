@@ -765,23 +765,21 @@ $("#tbMano").onclick=()=>{
 };
 
 /* ---- sistemas de informacion y registro de la marca ----
-   Cada asiento tiene su configuracion: {sistema, inicial, salida}.
+   Cada asiento tiene su configuracion: {sistema, salida}.
      sistema : ninguno | clasico | moderno | combinado (por defecto combinado)
-     inicial : con cual arranca un combinado (clasico|moderno)
    El convenio de salida NO va aqui: es de la mesa, en convenioMesa.
    La pensada NUNCA se infiere: la calcula el sistema de quien juega, o la
    anota quien la vio. Se elige en el reparto y viaja con la partida.
 
-   Combinado: no hay regla automatica de cambio. El usuario conmuta cuando
-   quiere y cada jugada guarda el sistema que estaba vigente al hacerla. */
-function cfgPorDefecto(){return {sistema:"combinado",inicial:"moderno",salida:null};}
+   Combinado hay uno solo: el jugador sabe cuando y como informar, y su
+   compañero interpretarlo. No se elige con cual "empieza". */
+function cfgPorDefecto(){return {sistema:"combinado",salida:null};}
 /* El convenio de salida es UNO de la mesa: la salida es una sola. Se elige en
    el reparto y viaja con la partida. (El nombre no es convenioSalida porque
    asi se llama la funcion de conocimiento.js, que tambien es global.) */
 let convenioMesa=CONVENIO_DEFECTO;
 let sistemas={0:cfgPorDefecto(),1:cfgPorDefecto(),2:cfgPorDefecto(),3:cfgPorDefecto()};
-// con que sistema juega AHORA cada combinado (null = el inicial de su config)
-/* Ya no hay conmutador Clas/Mod: en combinado no se declara en que sistema va
+/* No hay conmutador Clas/Mod: en combinado no se declara en que sistema va
    cada jugada. Se juega combinado y la ambiguedad es parte del sistema; para
    la pensada propia decide la doctrina (sistemaPorDoctrina). */
 let pensadaForzada=null;                 // Auto / CPP / SPP para tu proxima jugada
@@ -843,8 +841,7 @@ function avisoPensada(k,pen){
   toast(`Jugaste ${k} ${pen}: ${que} (${comoJuega})`);
 }
 /* ---- selectores de configuracion en el reparto ----
-   Sistema y convencion de salida siempre; el sistema inicial solo si juega
-   combinado, que es cuando significa algo. Cada uno con su rotulo: dos
+   Sistema por jugador y convencion de salida de la mesa. Cada uno con su rotulo: dos
    desplegables sin etiqueta, y los dos empezando por "ningun-", no se
    distinguen. El texto de las opciones tambien se lee solo. */
 const TXT_SISTEMA={ninguno:"ninguno",clasico:"clásico",moderno:"moderno",combinado:"combinado"};
@@ -860,20 +857,12 @@ document.addEventListener("change",ev=>{
   convenioMesa=ev.target.value;
   if(GS)simRender(); else simIdle();
 });
-/* Un solo desplegable por banda. El sistema inicial del combinado va dentro de
-   sus propias opciones en vez de en un segundo desplegable: con combinado por
-   defecto, dos por banda era el mismo ruido de antes. */
-const OPCIONES_SISTEMA=[
-  ["ninguno","ninguno"],["clasico","clásico"],["moderno","moderno"],
-  ["combinado:clasico","combinado, empieza clásico"],
-  ["combinado:moderno","combinado, empieza moderno"],
-];
+/* Un solo desplegable por banda, y un solo combinado. */
 function selectorSistema(seat){
   const c=cfgDe(seat);
-  const actual=c.sistema==="combinado"?"combinado:"+c.inicial:c.sistema;
-  const op=OPCIONES_SISTEMA.map(([v,txt])=>
-    `<option value="${v}"${actual===v?" selected":""}>${txt}</option>`).join("");
-  return `<span class="campocfg" title="Cómo informa ${ROLE[seat]} durante la mano: clásico marca el número que castiga, moderno el que genera, combinado alterna entre los dos y se conmuta en la mesa.">`+
+  const op=SISTEMAS.map(v=>
+    `<option value="${v}"${c.sistema===v?" selected":""}>${TXT_SISTEMA[v]}</option>`).join("");
+  return `<span class="campocfg" title="Cómo informa ${ROLE[seat]} durante la mano: clásico marca el número que castiga, moderno el que genera, combinado usa uno u otro según el momento: generalmente moderno al principio y clásico al final, sin ser regla.">`+
     `<b class="rotcfg">Sistema</b>`+
     `<select class="selsis" aria-label="Sistema de ${ROLE[seat]}" data-seat="${seat}" data-campo="sistema">${op}</select></span>`;
 }
@@ -882,8 +871,7 @@ document.addEventListener("change",ev=>{
   if(!sel)return;
   const seat=+sel.dataset.seat;
   const c=cfgDe(seat);
-  const [sis,ini]=sel.value.split(":");
-  c.sistema=sis; if(ini)c.inicial=ini;
+  c.sistema=sel.value;
   sistemas[seat]=c;
   if(GS)simRender(); else simIdle();
 });
@@ -904,8 +892,9 @@ function conmutadorPensada(){
 // "moderno", "combinado → clásico", y en la salida tambien la convencion
 function etiquetaLectura(n){
   // De un combinado ajeno no se sabe con cual jugo: por eso se deduce.
+  // De una jugada propia sin anotar tampoco se supone: se dice que no consta.
   const sis=n.sistemaDeclarado==="combinado"
-    ? (n.deducida?"combinado · hay que deducirlo":`combinado → ${NOMBRE_SIS[n.sistema]}`)
+    ? (n.deducida?(n.jugador===0?"combinado · sin anotar con cuál":"combinado · hay que deducirlo"):`combinado → ${NOMBRE_SIS[n.sistema]}`)
     : (NOMBRE_SIS[n.sistemaDeclarado]||n.sistemaDeclarado);
   // quien no lleva sistema en partida solo tiene la convencion que enseñar
   if(n.esSalida&&n.convencion)
@@ -1019,12 +1008,14 @@ function frasePensada(s){
   const cola=p.combinado&&p.motivoSistema?`: ${p.texto}, y ${p.motivoSistema}`:`: ${p.texto}`;
   return `${s.recomendada.ficha} ${punta}, <b>${p.marca}</b>${sis}${cola}`;
 }
+const NOTA_COMBINADO="Combinado: generalmente moderno al principio y clásico al final, sin ser regla ni dogma.";
 function bloquePensada(s){
   const frase=frasePensada(s);
   if(!frase)return "";
   return `<div class="probpanel" style="margin-top:8px">
     <div class="muted" style="font-size:.72rem;margin-bottom:4px">Con qué pensada:</div>
     <div style="font-size:.82rem">${frase}</div>
+    ${s.pensada.combinado&&s.pensada.sistema?`<div class="muted" style="font-size:.68rem;margin-top:4px">${NOTA_COMBINADO}</div>`:""}
     ${s.pensada.aviso?`<div class="muted" style="font-size:.68rem;margin-top:4px">⚠ ${s.pensada.aviso}</div>`:""}
   </div>`;
 }
@@ -1630,12 +1621,12 @@ function panelJugada(n){
     return paraGuardar({momento:momentoSugerido(n,mano),sistema:cfgJ.sistema});
   })();
   const esComb=cfgJ.sistema==="combinado"&&!j.pase;
-  const sisJ=esComb?(j.sistema||cfgJ.inicial):null;
+  const sisJ=esComb?(j.sistema||null):null;
   const botSis=(v,txt)=>`<button class="btn ${sisJ===v?"gold":"ghost"}" data-sis="${v}">${txt}</button>`;
   const bloqueSis=!esComb?"":`<div class="probpanel" style="margin-top:8px">
       <div class="muted" style="font-size:.72rem;margin-bottom:4px">Sistema de esta jugada (${j.jugador} juega combinado):</div>
       ${analisis.soloLectura
-        ? `<div class="row"><span>combinado → <b>${NOMBRE_SIS[sisJ]}</b></span><span class="muted">${j.sistema?"registrado":"por defecto"}</span></div>`
+        ? `<div class="row"><span>combinado${sisJ?` → <b>${NOMBRE_SIS[sisJ]}</b>`:""}</span><span class="muted">${sisJ?"anotado":"sin anotar con cuál"}</span></div>`
         : `<div class="btnrow grow">${botSis("clasico","Clásico")}${botSis("moderno","Moderno")}</div>`}
     </div>`;
   dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">

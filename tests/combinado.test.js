@@ -13,7 +13,7 @@ const t = (nombre, cond, extra) => {
 const eq = (nombre, a, b) => t(nombre, JSON.stringify(a) === JSON.stringify(b),
   "obtenido " + JSON.stringify(a) + "\n           esperado " + JSON.stringify(b));
 
-const COMB = { sistema: "combinado", combinado: { inicial: "moderno" } };
+const COMB = { sistema: "combinado" };
 
 /* Una jugada: E castiga el 6 y genera el 2 con el 6-2, marcando CPP.
    · en clasico eso dice "le quedan mas seises"  (habla del castigado)
@@ -102,6 +102,10 @@ const comoPropia = C.leerPensadas(propia, { 1: COMB }, { yo: 1 });
 t("leida como ajena, se deduce", comoAjena.notas[0].deducida === true);
 t("leida como propia, no", comoPropia.notas[0].deducida === false);
 eq("y usa el sistema que quedo registrado", comoPropia.notas[0].sistema, "moderno");
+
+const sinAnotar = JSON.parse(JSON.stringify(propia)); delete sinAnotar[0].sistema;
+t("propia sin anotar con cual: no se supone, van las dos lecturas",
+  C.leerPensadas(sinAnotar, { 1: COMB }, { yo: 1 }).notas[0].opciones.length === 2);
 
 /* ================= sugerirJugada no mira la marca ajena =================
    Igual que estadoPara no deja colar las fichas de los demas, Sugerir no debe

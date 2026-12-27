@@ -149,7 +149,7 @@ const corta = armar(manosC, jugC, { variante_de: { id: "p-madre", n: 3 } });
     const C = require("../conocimiento.js");
     eq("no se le inventan campos nuevos", antigua.jugadores.S, { nombre: null, sistema: "clasico" });
     eq("se lee con los valores por defecto", C.configJugador(antigua.jugadores.S),
-      { sistema: "clasico", inicial: "moderno", salida: null });
+      { sistema: "clasico", salida: null });
     t("ninguna jugada trae sistema registrado",
       antigua.jugadas.every(j => j.sistema === undefined), JSON.stringify(antigua.jugadas[0]));
     t("y la partida sigue siendo valida", P.validar(antigua).ok,
@@ -161,7 +161,7 @@ const corta = armar(manosC, jugC, { variante_de: { id: "p-madre", n: 3 } });
   const conCfg = P.normalizar(Object.assign(JSON.parse(JSON.stringify(corta)), {
     id: "p-cfg-enlace",
     jugadores: {
-      S: { nombre: null, sistema: "combinado", combinado: { inicial: "clasico" }, salida: "calidad" },
+      S: { nombre: null, sistema: "combinado", salida: "calidad" },
       E: { nombre: null, sistema: "moderno" },
       N: { nombre: null, sistema: "ninguno" }, O: { nombre: null, sistema: "ninguno" },
     },

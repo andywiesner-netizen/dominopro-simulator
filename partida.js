@@ -79,7 +79,6 @@ const POR_SUFIJO = { C: "clasico", M: "moderno" };
 function jugadorMinimo(nombre, cfg) {
   const c = _config(cfg);
   const j = { nombre: nombre || null, sistema: c.sistema };
-  if (c.sistema === "combinado" || c.inicial !== "moderno") j.combinado = { inicial: c.inicial };
   // ya no se escribe la salida por jugador; si venia de una partida vieja se
   // respeta tal cual, que es de donde se hereda el convenio al abrirla
   if (SALIDAS_OK.includes(c.salida)) j.salida = c.salida;
@@ -203,7 +202,7 @@ function posicionEn(partida, n) {
     manos[L] = quedan;
   });
 
-  // la config completa de cada asiento: {sistema, inicial, salida}
+  // la config completa de cada asiento: {sistema, salida}
   const sistemas = {};
   ASIENTOS.forEach((L, p) => { sistemas[p] = _config((partida.jugadores || {})[L]); });
   const conv = convenioDe(partida);
@@ -303,9 +302,6 @@ function validar(partida) {
       err("sistema desconocido de " + L + ": " + j.sistema, partida._lineaSistemas);
     if (j.salida !== undefined && j.salida !== null && !SALIDAS_OK.includes(j.salida))
       err("convencion de salida desconocida de " + L + ": " + j.salida, partida._lineaSalida);
-    const ini = j.combinado && j.combinado.inicial;
-    if (ini !== undefined && ini !== null && ini !== "clasico" && ini !== "moderno")
-      err("sistema inicial desconocido de " + L + ": " + ini, partida._lineaSistemas);
   });
 
   // manos: 7 por mano y 28 distintas cuando estan las cuatro
@@ -384,14 +380,9 @@ function aTexto(partida) {
   if (nombres.length) L.push("Jugadores: " + ASIENTOS.map(a =>
     a + " " + ((partida.jugadores[a] || {}).nombre || "-")).join(" · "));
 
-  /* "Sistemas: S combinado desde moderno · E clasico · ..."
-     El "desde" solo aparece si hace falta, para no ensuciar las partidas que
-     no usan el combinado. */
-  L.push("Sistemas: " + ASIENTOS.map(a => {
-    const c = _config(partida.jugadores[a]);
-    return a + " " + c.sistema +
-      ((c.sistema === "combinado" || c.inicial !== "moderno") ? " desde " + c.inicial : "");
-  }).join(" · "));
+  // "Sistemas: S combinado · E clasico · ..."
+  L.push("Sistemas: " + ASIENTOS.map(a =>
+    a + " " + _config(partida.jugadores[a]).sistema).join(" · "));
 
   // Un convenio para toda la mesa, y solo si no es el de por defecto.
   if (SALIDAS_OK.includes(partida.convenio) && partida.convenio !== _CONV_DEF)
@@ -480,13 +471,7 @@ function desdeTexto(texto) {
         if (!SISTEMAS_OK.includes(sis))
           errores.push({ texto: 'no entiendo el sistema "' + q[1] + '" de ' + a, linea: nLinea });
         p.jugadores[a].sistema = sis;
-        const k = q.findIndex(x => /^desde$/i.test(x));
-        if (k > 0 && q[k + 1]) {
-          const ini = q[k + 1].toLowerCase();
-          if (ini !== "clasico" && ini !== "moderno")
-            errores.push({ texto: 'no entiendo el sistema inicial "' + q[k + 1] + '" de ' + a, linea: nLinea });
-          p.jugadores[a].combinado = { inicial: ini };
-        }
+        // los textos viejos traen "combinado desde X": se lee combinado, sin mas
       }); return;
     }
     if (/^convenio\s*:/i.test(linea)) {
