@@ -2327,7 +2327,7 @@ function guardarIntento(i){
 }
 const htmlSeguro=t=>String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const NOMBRE_LADO={I:"por la izquierda",D:"por la derecha"};
-const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en ${NOMBRE_SIS[p.sistema]}`:""}${p.texto?": "+p.texto:""}`).join(" · ");
+const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en ${NOMBRE_SIS[p.sistema]}`:""}: ${p.texto}`).join(" · ");
 function razonesHTML(o){
   const una=(r,signo)=>`<div class="razon">${signo} ${htmlSeguro(r.texto)}<span class="fuente">${r.fuente.texto}</span></div>`;
   return o.razones.map(r=>una(r,"+")).join("")+o.contras.map(r=>una(r,"−")).join("")

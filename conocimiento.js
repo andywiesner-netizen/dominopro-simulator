@@ -836,7 +836,7 @@ function pensadaSugerida(estado, m, secuencia) {
   if (esSalida) {
     texto = convenio === "calidad"
       ? (marca === "SPP" ? "tu mano es buena" : "tu mano no es de las buenas")
-      : (marca === "SPP" ? "sales sin acompanamiento" : "sales con acompanamiento");
+      : (marca === "SPP" ? "sales sin pensada previa" : "sales con pensada previa");
   } else if (doble) {
     texto = marca === "CPP" ? "te quedan mas " + NOMBRE_PALO[m.castiga] + " aparte del doble"
                             : "el doble era tu unica de " + NOMBRE_PALO[m.castiga];

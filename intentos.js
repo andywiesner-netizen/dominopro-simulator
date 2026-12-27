@@ -81,12 +81,11 @@ const Intentos = (function () {
      en clasico: se dan las dos lecturas en vez de elegir por el. */
   function pensadasDe(estado, jugada) {
     const sis = C.configJugador((estado.sistemas || {})[estado.yo]).sistema;
-    /* Salida por fuerza: el motor calcula la marca para la ficha que da el
-       asesor, no para otra; y su frase sobre el acompañamiento sale invertida
-       (pendiente de arbitrar), asi que se da la marca sola. */
+    // salida por fuerza: el motor calcula la marca para la ficha que da el
+    // asesor, no para otra
     if (jugada.castiga === null && C.convenioSalida(estado.convenio, null) === "fuerza") {
       const a = C.asesorSalida(estado.miMano);
-      return a && norm(a.ficha) === jugada.ficha ? [{ sistema: null, marca: a.pensada, texto: null }] : [];
+      if (!a || norm(a.ficha) !== jugada.ficha) return [];
     }
     const cuales = sis === "combinado" && jugada.castiga !== null ? ["moderno", "clasico"] : [sis];
     const r = cuales.map(s => {

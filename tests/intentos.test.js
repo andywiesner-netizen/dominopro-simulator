@@ -51,8 +51,8 @@ const mixta = ia.opciones.find(o => o.castiga !== null && o.ficha.split("-")[0] 
 eq("de un combinado se dan las dos lecturas", mixta.pensadas.map(p => p.sistema), ["moderno", "clasico"]);
 const iaSal = I.opcionesIA(salida);
 t("en la salida da la del asesor y las que contempla", iaSal.opciones[0].ficha === "5-5" && iaSal.opciones.every(o => o.puntos === null));
-t("salida por fuerza: marca solo en la que da el asesor, y sin frase",
-  iaSal.opciones.every((o, i) => i ? !o.pensadas.length : o.pensadas[0].marca === "SPP" && o.pensadas[0].texto === null),
+t("salida por fuerza: marca solo en la que da el asesor, y SPP es sin pensada previa",
+  iaSal.opciones.every((o, i) => i ? !o.pensadas.length : o.pensadas[0].marca === "SPP" && o.pensadas[0].texto === "sales sin pensada previa"),
   JSON.stringify(iaSal.opciones.map(o => o.pensadas)));
 const salVarios = JSON.parse(JSON.stringify(salida)); salVarios.partida.manos.S = ["6-6", "5-5", "4-4", "0-1", "0-0", "0-2", "2-3"];
 eq("con varios dobles enseña los demas que contempla el asesor", I.opcionesIA(salVarios).opciones.map(o => o.ficha),
