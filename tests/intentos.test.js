@@ -89,6 +89,25 @@ eq("Equilibrada no se escribe mientras el motor no aplique su definicion", I.eti
 console.log("\n--- como lo resolvieron otros ---");
 const de = (autor, clave, numero, e) => I.crear(e || ej, Object.assign({}, d, { autor_id: autor, clave: clave, numero: numero }));
 eq("sin respuestas de otros, nada", I.repartoDeOtros([intento, nose], "e-prueba", "a-yo"), null);
+console.log("\n--- convenio fuerza o calidad ---");
+{
+  const p2 = P.desdeTexto(P.aTexto(Object.assign({}, partida, { convenio: "fuerza-o-calidad" })));
+  t("el convenio va y vuelve en el texto de la partida",
+    P.validar(p2).ok && p2.convenio === "fuerza-o-calidad" && P.convenioDe(p2).convenio === "fuerza-o-calidad");
+  const marcas = m => { const f = C.asesorSalida(m).ficha;
+    return ["fuerza", "calidad", "fuerza-o-calidad"].map(c => C.pensadaPara({ ficha: f, mano: m, salida: c })); };
+  eq("si las dos marcas coinciden, esa es",
+    marcas(["1-1", "1-2", "1-3", "1-4", "0-5", "0-6", "2-4"]), ["SPP", "SPP", "SPP"]);
+  // una mano en que no coinciden, buscada entre repartos fijos
+  const F = []; for (let i = 0; i < 7; i++) for (let j = i; j < 7; j++) F.push(i + "-" + j);
+  let distinta = null;
+  for (let k = 0; k < 28 && !distinta; k++) {
+    const m = F.map((_, i) => F[(k + i * 5) % 28]).slice(0, 7), x = marcas(m);
+    if (x[0] !== x[1]) distinta = x;
+  }
+  t("si no coinciden, no se elige por el jugador", distinta && distinta[2] === null, JSON.stringify(distinta));
+}
+
 const mezcla = [intento, de("a-1", "1-2:2", 2), de("a-1", "2-3:3", 1), de("a-2", "2-3:3", 1), de("a-3", null, 1),
                 de("a-4", "1-2:2", 1), de("a-5", "5-5:salida", 1, salida)];
 eq("cuenta la primera respuesta de cada uno, sin la propia ni las de otro ejercicio",

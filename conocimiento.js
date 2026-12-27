@@ -289,12 +289,15 @@ function asesorSalida(misFichas) {
      dice si hay fuerza o no en la piedra con la que se sale.
    · calidad: habla de la MANO entera. Buena o Poderosa -> SPP; el resto, CPP.
      Si una mano es Poderosa y Mala a la vez, manda Poderosa.
+   · fuerza-o-calidad: la marca puede hablar de una cosa o de la otra y quien
+     la lee no sabe de cual (Andy). Se cuentan las dos posibilidades y ninguna
+     puntua. Si al salir las dos dan marcas distintas, no se elige por nadie.
    · ninguna: la salida no se marca.
    Las partidas guardadas antes de esto llevaban el convenio por jugador; se
    siguen leyendo, heredando el del salidor. Las jugadas sucesivas (§5.4)
    siguen fuera. */
 const SISTEMAS = ["ninguno", "clasico", "moderno", "combinado"];
-const SALIDAS = ["ninguna", "fuerza", "calidad"];
+const SALIDAS = ["fuerza", "calidad", "fuerza-o-calidad", "ninguna"];
 const CONVENIO_DEFECTO = "fuerza";
 
 /* El convenio de salida que rige: el de la mesa si viene, el que llevaba el
@@ -353,6 +356,10 @@ function pensadaPara(o) {
      sobre Mala: un palo de cuatro es juego aunque sobren dobles y fallas. */
   if (o.numeroCastigado === null || o.numeroCastigado === undefined) {
     if (convenio === "ninguna") return null;
+    if (convenio === "fuerza-o-calidad") {
+      const una = c => pensadaPara(Object.assign({}, o, { salida: c }));
+      return una("fuerza") === una("calidad") ? una("fuerza") : null;
+    }
     if (convenio === "calidad") {
       const et = analizarMano(o.mano).etiquetas;
       return (et.includes("Poderosa") || et.includes("Buena")) ? "SPP" : "CPP";
@@ -637,6 +644,9 @@ function leerPensadas(secuencia, sistemas, opciones) {
       por[s.jugador].juego = s.pensada === "SPP" ? "bueno" : "malo";
       dice = s.pensada === "SPP" ? "salio declarando buen juego"
                                  : "salio declarando juego malo o complicado";
+    } else if (esSalida && convenioMesa(cfg) === "fuerza-o-calidad") {
+      dice = s.pensada === "SPP" ? "o tiene fuerza en esa ficha, o tiene buen juego"
+        : "o no tiene fuerza en esa ficha, o tiene un juego malo";
     } else if (doble && !esSalida) {
       // los dos sistemas dicen lo mismo: lectura firme, sin ambiguedad
       n = t[0]; coinciden = true;
@@ -841,7 +851,9 @@ function pensadaSugerida(estado, m, secuencia) {
   const doble = t && t[0] === t[1];
   let texto;
   if (esSalida) {
-    texto = convenio === "calidad"
+    const una = c => pensadaSugerida(Object.assign({}, estado, { convenio: c }), m, secuencia).texto;
+    texto = convenio === "fuerza-o-calidad" ? una("fuerza") + ", y " + una("calidad")
+      : convenio === "calidad"
       ? (marca === "SPP" ? "tu mano es buena" : "tu mano no es de las buenas")
       : (marca === "SPP" ? "sales sin pensada previa" : "sales con pensada previa");
   } else if (doble) {
@@ -921,8 +933,9 @@ function sugerirJugada(estado) {
     ? configJugador((estado.sistemas || {})[salidorSeat]) : null;
   // la convencion de salida no depende del sistema: quien no lleva sistema en
   // partida puede haber marcado su salida igual, y se lee igual
-  const salidaPorCalidad = convenioSalida(estado.convenio, cfgSalidor) === "calidad";
-  const paloSalidaFuerte = (salidorCompanero && !salidaPorCalidad && sal.pensada === "SPP" && nums) ? nums : null;
+  const convSalida = convenioSalida(estado.convenio, cfgSalidor);
+  const salidaPorCalidad = convSalida === "calidad";
+  const paloSalidaFuerte = (salidorCompanero && convSalida !== "fuerza-o-calidad" && !salidaPorCalidad && sal.pensada === "SPP" && nums) ? nums : null;
   const juegoSalidor = (salidaPorCalidad && sal.pensada) ? (sal.pensada === "SPP" ? "bueno" : "malo") : null;
   const companeroBuenJuego = salidorCompanero && juegoSalidor === "bueno";
   const companeroMalJuego  = salidorCompanero && juegoSalidor === "malo";

@@ -20,7 +20,7 @@ const VEREDICTOS = { correcta: "✓", dudosa: "?", error: "✗" };
 const POR_SIMBOLO = { "✓": "correcta", "?": "dudosa", "✗": "error" };
 const VERSION = 1;
 const SISTEMAS_OK = ["ninguno", "clasico", "moderno", "combinado"];
-const SALIDAS_OK = ["ninguna", "fuerza", "calidad"];
+const SALIDAS_OK = ["ninguna", "fuerza", "calidad", "fuerza-o-calidad"];
 const SUFIJO = { clasico: "/C", moderno: "/M" };
 
 /* La clasificacion se escribe y se lee tal cual: los ejes los define

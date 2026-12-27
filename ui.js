@@ -825,14 +825,22 @@ function calcularPensada(p,k,side){
 const NOMBRE_SIS={clasico:"clásico",moderno:"moderno",combinado:"combinado",ninguno:"ninguno"};
 const SIS_CORTO={clasico:"clás",moderno:"mod"};
 function avisoPensada(k,pen){
-  if(!pen)return;
+  // con "fuerza o calidad" puede no haber marca: las dos no dicen lo mismo
+  if(!pen){
+    if(GS&&GS.ends===null&&convenioMesa==="fuerza-o-calidad"){
+      const una=c=>pensadaPara({ficha:k,numeroCastigado:null,numeroGenerado:null,mano:[...GS.hands[0]],salida:c});
+      toast(`Sales sin marcar: por fuerza sería ${una("fuerza")} y por calidad ${una("calidad")}. Vuelve Atrás y elige una.`);
+    }
+    return;
+  }
   const c=cfgDe(0), sis=vigenteDe(0);
   const t=kt(k), doble=t[0]===t[1];
   // la salida se explica por su convencion; el sistema no pinta nada ahi
   if(GS&&GS.sequence&&GS.sequence.length<=1){
-    const queS=convenioMesa==="calidad"?"informa si tu mano es buena"
+    const queS=convenioMesa==="fuerza-o-calidad"?"puede informar de tu fuerza o de la calidad de tu mano"
+              :convenioMesa==="calidad"?"informa si tu mano es buena"
                                        :"informa el acompañamiento de tu salida";
-    toast(`Jugaste ${k} ${pen}: ${queS} (convenio: ${convenioMesa})`);
+    toast(`Jugaste ${k} ${pen}: ${queS} (convenio: ${TXT_SALIDA[convenioMesa]})`);
     return;
   }
   const comoJuega=c.sistema==="combinado"?`combinado → ${NOMBRE_SIS[sis]}`:NOMBRE_SIS[sis];
@@ -845,7 +853,7 @@ function avisoPensada(k,pen){
    desplegables sin etiqueta, y los dos empezando por "ningun-", no se
    distinguen. El texto de las opciones tambien se lee solo. */
 const TXT_SISTEMA={ninguno:"ninguno",clasico:"clásico",moderno:"moderno",combinado:"combinado"};
-const TXT_SALIDA={ninguna:"no marca",fuerza:"fuerza",calidad:"calidad"};
+const TXT_SALIDA={fuerza:"fuerza",calidad:"calidad","fuerza-o-calidad":"fuerza o calidad",ninguna:"no marca"};
 /* Un solo convenio para toda la mesa, en la pantalla de reparto. */
 function selectorConvenio(){
   const op=SALIDAS.map(x=>`<option value="${x}"${convenioMesa===x?" selected":""}>${TXT_SALIDA[x]}</option>`).join("");
@@ -898,7 +906,7 @@ function etiquetaLectura(n){
     : (NOMBRE_SIS[n.sistemaDeclarado]||n.sistemaDeclarado);
   // quien no lleva sistema en partida solo tiene la convencion que enseñar
   if(n.esSalida&&n.convencion)
-    return (n.sistemaDeclarado==="ninguno"?"":sis+" · ")+`salida por ${n.convencion}`;
+    return (n.sistemaDeclarado==="ninguno"?"":sis+" · ")+`salida por ${TXT_SALIDA[n.convencion]}`;
   return sis;
 }
 /* Una lectura deducida se enseña entera, con las dos posibilidades y cual pesa
@@ -1011,6 +1019,9 @@ function frasePensada(s){
 const NOTA_COMBINADO="Combinado: generalmente moderno al principio y clásico al final, sin ser regla ni dogma.";
 function bloquePensada(s){
   const frase=frasePensada(s);
+  if(!frase&&s.esSalida&&convenioMesa==="fuerza-o-calidad")
+    return `<div class="probpanel" style="margin-top:8px"><div class="muted" style="font-size:.72rem;margin-bottom:4px">Con qué pensada:</div>
+      <div style="font-size:.82rem">Por fuerza y por calidad no sale la misma marca. Elige tú, CPP o SPP.</div></div>`;
   if(!frase)return "";
   return `<div class="probpanel" style="margin-top:8px">
     <div class="muted" style="font-size:.72rem;margin-bottom:4px">Con qué pensada:</div>
@@ -1974,7 +1985,7 @@ function motivoBoton(id){
                              ": vuelve al final (⏭) para no recortarla";
                     if(!hayJugadas())return "Todavia no hay jugadas";
                     return "";
-    case "tbCopiar": case "tbEnlace":
+    case "tbConvertir": case "tbCopiar": case "tbEnlace":
                     if(!hayJugadas())return "Todavia no hay jugadas"; return "";
   }
   return "";
@@ -2327,7 +2338,7 @@ function guardarIntento(i){
 }
 const htmlSeguro=t=>String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const NOMBRE_LADO={I:"por la izquierda",D:"por la derecha"};
-const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en ${NOMBRE_SIS[p.sistema]}`:""}: ${p.texto}`).join(" · ");
+const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en ${NOMBRE_SIS[p.sistema]}`:p.convencion?` por ${p.convencion}`:""}: ${p.texto}`).join(" · ");
 function razonesHTML(o){
   const una=(r,signo)=>`<div class="razon">${signo} ${htmlSeguro(r.texto)}<span class="fuente">${r.fuente.texto}</span></div>`;
   return o.razones.map(r=>una(r,"+")).join("")+o.contras.map(r=>una(r,"−")).join("")
@@ -2547,6 +2558,17 @@ function construirHoja(ejs,o){
       }).join("")}</section>`:"";
   h.innerHTML=cab+cuerpo+sol;
 }
+/* Atajo: la ultima ficha jugada pasa a ejercicio sin guardar ni abrir nada.
+   En analisis, la jugada en la que esta el cursor. */
+$("#tbConvertir").onclick=()=>{
+  const p=enAnalisis()?analisis.partida:partidaActual();
+  let n=!p?0:enAnalisis()?analisis.n:p.jugadas.length;
+  // un pase no se pregunta, y sin conocer la mano no se puede resolver
+  while(n>0&&(p.jugadas[n-1].pase||!Array.isArray(p.manos[p.jugadas[n-1].jugador])))n--;
+  if(!n){toast("Todavía no hay una jugada que convertir");return;}
+  const j=p.jugadas[n-1];
+  if(crearEjercicio(p,n,{clasificacion:j.clasificacion,explicacion:j.comentario||""}))panelEjercicios({temas:[]});
+};
 $("#tbEjercicios").onclick=()=>panelEjercicios({temas:[]});
 
 /* ================= MATRIZ DE SISTEMAS =================

@@ -81,17 +81,23 @@ const Intentos = (function () {
      en clasico: se dan las dos lecturas en vez de elegir por el. */
   function pensadasDe(estado, jugada) {
     const sis = C.configJugador((estado.sistemas || {})[estado.yo]).sistema;
-    // salida por fuerza: el motor calcula la marca para la ficha que da el
-    // asesor, no para otra
-    if (jugada.castiga === null && C.convenioSalida(estado.convenio, null) === "fuerza") {
-      const a = C.asesorSalida(estado.miMano);
-      if (!a || norm(a.ficha) !== jugada.ficha) return [];
+    // en la salida manda el convenio; si es "fuerza o calidad", van las dos
+    if (jugada.castiga === null) {
+      const conv = C.convenioSalida(estado.convenio, null), a = C.asesorSalida(estado.miMano);
+      const dos = conv === "fuerza-o-calidad";
+      return (dos ? ["fuerza", "calidad"] : [conv])
+        // por fuerza el motor calcula la marca para la ficha del asesor, no para otra
+        .filter(c => c !== "fuerza" || (a && norm(a.ficha) === jugada.ficha))
+        .map(c => {
+          const p = C.pensadaSugerida(Object.assign({}, estado, { convenio: c }), jugada, estado.secuencia);
+          return p && { sistema: null, convencion: dos ? c : null, marca: p.marca, texto: p.texto };
+        }).filter(Boolean);
     }
-    const cuales = sis === "combinado" && jugada.castiga !== null ? ["moderno", "clasico"] : [sis];
+    const cuales = sis === "combinado" ? ["moderno", "clasico"] : [sis];
     const r = cuales.map(s => {
       const p = C.pensadaSugerida(Object.assign({}, estado, {
         sistemas: Object.assign({}, estado.sistemas, { [estado.yo]: s }) }), jugada, estado.secuencia);
-      return p && { sistema: jugada.castiga === null ? null : s, marca: p.marca, texto: p.texto };
+      return p && { sistema: s, marca: p.marca, texto: p.texto };
     }).filter(Boolean);
     // el doble dice lo mismo en los dos: una sola linea
     return r.length === 2 && r[0].texto === r[1].texto

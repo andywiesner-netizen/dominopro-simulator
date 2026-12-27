@@ -119,6 +119,13 @@ const cppFuerza = leerPensadas(salidaCPP, { 0: { sistema: "clasico", salida: "fu
 marca(cppFuerza.notas[0].dice === "a lo sumo le queda una mas de quintos, o tiene un juego malo" &&
       cppFuerza.por[0].tieneMas.size === 0,
   "por fuerza, salir CPP con doble: a lo sumo una mas, o juego malo; no 'tiene mas'", cppFuerza.notas[0].dice);
+const lee = (convenio, pensada) => leerPensadas([Object.assign({}, salidaCPP[0], { pensada: pensada })], {}, { convenio: convenio });
+const duda = ["CPP", "SPP"].map(x => lee("fuerza-o-calidad", x));
+marca(duda.every(l => l.por[0].tieneMas.size === 0 && l.por[0].noTiene.size === 0 && l.por[0].fuerte.size === 0),
+  "con 'fuerza o calidad' la salida no da nada por seguro");
+marca(duda[0].notas[0].dice === "o no tiene fuerza en esa ficha, o tiene un juego malo" &&
+      duda[1].notas[0].dice === "o tiene fuerza en esa ficha, o tiene buen juego",
+  "y se cuentan las dos posibilidades", duda.map(l => l.notas[0].dice).join(" / "));
 const enPartida = [{ jugador: 0, ficha: "5-5", castiga: 5, genera: [5], punta: "D", pensada: "CPP" }];
 marca(leerPensadas(enPartida, { 0: "clasico" }).por[0].tieneMas.has(5),
   "el doble jugado durante la mano se lee como siempre");
