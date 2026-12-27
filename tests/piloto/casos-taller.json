@@ -130,9 +130,18 @@
         "La lámina no declara el sistema de ningún jugador.",
         "La lámina no da el tanteo.",
         "La pregunta de B se responde sobre la salida que da el propio Taller (1-1 SPP).",
-        "B juega 1-6 SPP: la lámina no dice si la pensada habla del 1 que castiga o del 6 que genera."
+        "B juega 1-6 SPP: la lámina no dice si la pensada habla del 1 que castiga o del 6 que genera (Andy: del 6, ver arbitrajes)."
       ],
-      "validacion_andy": "pendiente"
+      "validacion_andy": "pendiente",
+      "arbitrajes": [
+        {
+          "decision": "taller-practica-l03-b",
+          "arbitro": "Andy",
+          "fecha": "2026-12-27",
+          "pensada_informa_de": { "numero": 6, "punta": "genera" },
+          "texto_literal": "Informa del 6"
+        }
+      ]
     },
     {
       "version": 1,

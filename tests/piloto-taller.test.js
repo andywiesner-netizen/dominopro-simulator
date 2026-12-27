@@ -110,11 +110,15 @@ for (const c of casos) for (const d of c.decisiones) {
       secuencia: mesa.secuencia, pases: mesa.pases, salidor: J.indexOf(c.salidor), pasesSeguidos: 0,
       salida: h.length ? { ficha: h[0].ficha, jugador: J.indexOf(c.salidor), pensada: pensadaSalida } : null,
       sistemas: { 0: s, 1: s, 2: s, 3: s } });
+  // si Andy ya dijo de qué punta habla la pensada, el sistema que habla de la
+  // otra (clásico: castiga; moderno: genera) no sirve para compararla
+  const arb = (c.arbitrajes || []).find(a => a.decision === d.id && a.pensada_informa_de);
+  const ajeno = !arb ? null : arb.pensada_informa_de.punta === "genera" ? "clasico" : "moderno";
   for (const s of SISTEMAS) {
     const g = sugiere(s, h.length ? h[0].pensada : null);
     const f = g.recomendada, marca = g.pensada ? g.pensada.marca : null;
     const okF = validas.includes(norm(f.ficha));
-    const okP = !r.pensada || !marca ? null : marca === r.pensada;
+    const okP = !r.pensada || !marca || s === ajeno ? null : marca === r.pensada;
     console.log("  motor, todos " + s.padEnd(9) + " -> " + f.ficha + (f.castiga === undefined ? "" : " al " + f.castiga) + " " + (marca || "sin marca") +
       " · ficha " + (okF ? "coincide" : "DIFIERE") + " · pensada " + (okP === null ? "no comparable" : okP ? "coincide" : "DIFIERE") +
       " · confianza " + g.confianza + (f.puntos === undefined ? "" : " · " + f.puntos + " ptos"));
@@ -137,8 +141,9 @@ console.log("\n=== discrepancias para Andy: " + difieren.length + " ===");
 difieren.forEach(x => console.log("  · " + x));
 const arbitrajes = casos.flatMap(c => c.arbitrajes || []);
 console.log("\n=== ya arbitradas: " + arbitrajes.length + " ===");
-arbitrajes.forEach(a => console.log("  · " + a.decision + " · " + a.arbitro + ": " + a.ficha +
-  " (salida " + a.vale_si_la_salida_fue.join(" o ") + ") · «" + a.texto_literal + "»" +
+arbitrajes.forEach(a => console.log("  · " + a.decision + " · " + a.arbitro + ": " +
+  (a.ficha ? a.ficha + " (salida " + a.vale_si_la_salida_fue.join(" o ") + ")"
+    : "la pensada informa del " + a.pensada_informa_de.numero + " que " + a.pensada_informa_de.punta) + " · «" + a.texto_literal + "»" +
   (a.criterios || []).map(k => "\n      si la salida fue " + k.si_la_salida_fue + ": «" + k.texto_literal + "»").join("")));
 
 console.log(fallos ? "\n" + fallos + " FALLOS de integridad" : "\nIntegridad correcta");
