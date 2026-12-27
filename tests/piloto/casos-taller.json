@@ -593,7 +593,8 @@
           "fecha": "2026-12-26",
           "ficha": "2-3",
           "vale_si_la_salida_fue": ["SPP", "CPP"],
-          "texto_literal": "Es irrelevante si salio SPP o CPP. la jugada debe ser la misma el 2'3. CPP es mas claro aun que esa es la jugada"
+          "texto_literal": "Es irrelevante si salio SPP o CPP. la jugada debe ser la misma el 2'3. CPP es mas claro aun que esa es la jugada",
+          "criterio_literal": "Porque CPP indica que A no tiene fuerza en el 2"
         }
       ]
     }

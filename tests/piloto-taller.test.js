@@ -138,7 +138,8 @@ difieren.forEach(x => console.log("  · " + x));
 const arbitrajes = casos.flatMap(c => c.arbitrajes || []);
 console.log("\n=== ya arbitradas: " + arbitrajes.length + " ===");
 arbitrajes.forEach(a => console.log("  · " + a.decision + " · " + a.arbitro + ": " + a.ficha +
-  " (salida " + a.vale_si_la_salida_fue.join(" o ") + ") · «" + a.texto_literal + "»"));
+  " (salida " + a.vale_si_la_salida_fue.join(" o ") + ") · «" + a.texto_literal + "»" +
+  (a.criterio_literal ? "\n      criterio: «" + a.criterio_literal + "»" : "")));
 
 console.log(fallos ? "\n" + fallos + " FALLOS de integridad" : "\nIntegridad correcta");
 process.exit(fallos ? 1 : 0);
