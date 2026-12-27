@@ -698,7 +698,10 @@ function bloqueSalida(sal){
   </div>`;
 }
 /* Qué quiere decir cada etiqueta: la misma condición con que la pone
-   analizarMano (conocimiento.js), en palabras. */
+   analizarMano (conocimiento.js), en palabras. El Taller define Mala, Regular
+   y Buena; Poderosa y Equilibrada solo las nombra: su condición es de la app y
+   se dice así. */
+const ETIQUETAS_TALLER=["Mala","Regular","Buena"];
 const TXT_ETIQUETA={
   Mala:"2 o más dobles y 2 o más fallas",
   Regular:"2 dobles, 2 fallas, o un doble y una falla",
@@ -720,9 +723,11 @@ function panelMano(a,salida){
   const etiq=a.etiquetas.length
     ? a.etiquetas.map(e=>`<span class="badge" style="position:static;display:inline-block;margin:0 4px 4px 0">${e}</span>`).join("")
     : `<span class="muted">sin etiqueta del taller</span>`;
-  const etiqTxt=a.etiquetas.length
-    ? `<div class="muted" style="font-size:.7rem;margin-top:2px">Calidad de la mano según el Taller. ${
-        a.etiquetas.map(e=>`<b>${e}</b>: ${TXT_ETIQUETA[e]}`).join(" · ")}.</div>` : "";
+  const explica=(intro,es)=>es.length
+    ? `<div class="muted" style="font-size:.7rem;margin-top:2px">${intro} ${
+        es.map(e=>`<b>${e}</b>: ${TXT_ETIQUETA[e]}`).join(" · ")}.</div>` : "";
+  const etiqTxt=explica("Según el Taller.",a.etiquetas.filter(e=>ETIQUETAS_TALLER.includes(e)))
+    +explica("Criterio de la app, no del Taller.",a.etiquetas.filter(e=>!ETIQUETAS_TALLER.includes(e)));
   // Los porcentajes del taller describen la mano REPARTIDA, de 7. A media
   // partida siguen siendo útiles como referencia, pero hay que decir que ya
   // no es una mano de 7 o el panel estaría mintiendo.
