@@ -42,7 +42,7 @@ eq("pensada = null", sinSis.pensada, null);
 
 console.log("\n--- coincide con pensadaPara en los cuatro sistemas ---");
 [["clasico", "clasico"], ["moderno", "moderno"],
- [{ sistema: "combinado", combinado: { inicial: "moderno" } }, "combinado"]].forEach(([sis, nombre]) => {
+ [{ sistema: "combinado" }, "combinado"]].forEach(([sis, nombre]) => {
   const r = C.sugerirJugada(estadoCon(sis));
   const m = r.recomendada;
   const esperada = C.pensadaPara({
@@ -57,7 +57,7 @@ console.log("\n--- coincide con pensadaPara en los cuatro sistemas ---");
 });
 
 console.log("\n--- combinado: dice en que sistema jugarla y por que ---");
-const comb = C.sugerirJugada(estadoCon({ sistema: "combinado", combinado: { inicial: "moderno" } }));
+const comb = C.sugerirJugada(estadoCon({ sistema: "combinado" }));
 t("marca que es combinado", comb.pensada.combinado === true);
 t("elige un sistema concreto", ["clasico", "moderno"].indexOf(comb.pensada.sistema) >= 0, comb.pensada.sistema);
 t("y explica por que ese", !!comb.pensada.motivoSistema, comb.pensada.motivoSistema);

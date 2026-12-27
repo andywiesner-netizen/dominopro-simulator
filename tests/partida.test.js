@@ -158,10 +158,10 @@ eq("conserva comentarios", est.hist.filter(h => h.comentario).length, JUGADAS.fi
 // pos.sistemas ya no es la cadena suelta: lleva la config entera del jugador
 // `salida` ya no es del jugador: queda en null salvo en partidas viejas
 eq("sistemas por asiento", est.sistemas, {
-  0: { sistema: "clasico", inicial: "moderno", salida: null },
-  1: { sistema: "moderno", inicial: "moderno", salida: null },
-  2: { sistema: "ninguno", inicial: "moderno", salida: null },
-  3: { sistema: "ninguno", inicial: "moderno", salida: null } });
+  0: { sistema: "clasico", salida: null },
+  1: { sistema: "moderno", salida: null },
+  2: { sistema: "ninguno", salida: null },
+  3: { sistema: "ninguno", salida: null } });
 eq("y el convenio es de la mesa", est.convenio, "fuerza");
 t("puntas coherentes", Array.isArray(est.ends) && est.ends.length === 2, JSON.stringify(est.ends));
 const jugadasDeS = JUGADAS.filter(j => !j.pase && j.jugador === "S").length;
@@ -265,7 +265,7 @@ console.log("\n--- configuracion nueva: ida y vuelta ---");
 
 // se construye por el camino real: desdeEstado con la config de cada asiento
 const CFG = {
-  0: { sistema: "combinado", combinado: { inicial: "clasico" }, salida: "calidad" },
+  0: { sistema: "combinado", salida: "calidad" },
   1: { sistema: "moderno" },
   2: { sistema: "ninguno", salida: "calidad" },
   3: { sistema: "clasico" },
@@ -281,8 +281,8 @@ const estadoCfg = {
 };
 const conCfg = P.desdeEstado(estadoCfg, { salidor: 0, sistemas: CFG, id: "p-cfg", titulo: "Con sistemas", modo: "simulador" });
 
-eq("la config se guarda escueta (S lo lleva todo)", conCfg.jugadores.S,
-  { nombre: null, sistema: "combinado", combinado: { inicial: "clasico" }, salida: "calidad" });
+eq("un combinado se guarda como combinado, sin 'inicial'", conCfg.jugadores.S,
+  { nombre: null, sistema: "combinado", salida: "calidad" });
 eq("un jugador por defecto no engorda", conCfg.jugadores.E, { nombre: null, sistema: "moderno" });
 eq("salida calidad se guarda aunque el sistema sea ninguno", conCfg.jugadores.N,
   { nombre: null, sistema: "ninguno", salida: "calidad" });
@@ -292,7 +292,21 @@ t("el que no es combinado no lo registra", conCfg.jugadas[1].sistema === undefin
 
 const textoCfg = P.aTexto(conCfg);
 console.log(textoCfg);
-t("la linea de Sistemas lleva el 'desde'", /Sistemas:.*S combinado desde clasico/.test(textoCfg), textoCfg);
+t("la linea de Sistemas dice combinado a secas", /Sistemas: S combinado · E/.test(textoCfg), textoCfg);
+// un texto guardado antes de esto traia "desde X": abre, y es el mismo combinado
+["clasico", "moderno"].forEach(ini => {
+  const v = P.desdeTexto(textoCfg.replace("S combinado", "S combinado desde " + ini));
+  t("texto viejo 'combinado desde " + ini + "': abre sin errores nuevos", !(v._errores || []).length &&
+    JSON.stringify(P.validar(v).errores) === JSON.stringify(P.validar(P.desdeTexto(textoCfg)).errores),
+    JSON.stringify(v._errores));
+  eq("y queda igual que el combinado de ahora", P.limpiar(v), P.limpiar(conCfg));
+});
+const jsonViejo = JSON.parse(JSON.stringify(conCfg));
+jsonViejo.jugadores.S.combinado = { inicial: "clasico" };
+t("una partida JSON vieja con 'inicial' no da errores nuevos",
+  JSON.stringify(P.validar(jsonViejo).errores) === JSON.stringify(P.validar(conCfg).errores));
+eq("y se lee como combinado a secas", P.posicionEn(jsonViejo, 0).sistemas[0],
+  { sistema: "combinado", salida: "calidad" });
 t("hay linea de Salida", /^Salida: S calidad/m.test(textoCfg), textoCfg);
 t("la jugada del combinado lleva el sufijo /C", /^1\. S 5-5 SPP\/C/m.test(textoCfg), textoCfg);
 t("la del no combinado no lo lleva", /^2\. E 3-5 D CPP$/m.test(textoCfg), textoCfg);
@@ -314,10 +328,10 @@ const vieja = P.desdeTexto([
 ].join("\n"));
 eq("no se le inventan campos", vieja.jugadores.S, { nombre: null, sistema: "clasico" });
 eq("configJugador le pone los defectos", C.configJugador(vieja.jugadores.S),
-  { sistema: "clasico", inicial: "moderno", salida: null });
+  { sistema: "clasico", salida: null });
 const posVieja = P.posicionEn(vieja, 1);
 eq("posicionEn da la config completa", posVieja.sistemas[0],
-  { sistema: "clasico", inicial: "moderno", salida: null });
+  { sistema: "clasico", salida: null });
 const textoViejo = P.aTexto(vieja);
 t("al volver a texto no aparece la linea de Salida", !/^Salida:/m.test(textoViejo), textoViejo);
 t("ni el 'desde' en los sistemas", !/desde/.test(textoViejo), textoViejo);
@@ -338,13 +352,11 @@ t("y de la convencion desconocida",
   JSON.stringify(malCfg._errores));
 // y si llega por JSON (un enlace trucado, un fichero a mano), lo caza validar
 const malJson = P.desdeTexto(["# Partida: rara2", "Manos: S ? · E ? · N ? · O ?", "Sale: S"].join("\n"));
-malJson.jugadores.S = { nombre: null, sistema: "inventado", salida: "loquesea", combinado: { inicial: "raro" } };
+malJson.jugadores.S = { nombre: null, sistema: "inventado", salida: "loquesea" };
 const vMal = P.validar(malJson);
 t("validar avisa del sistema desconocido", vMal.errores.some(e => /sistema desconocido/.test(e.texto)),
   JSON.stringify(vMal.errores));
 t("validar avisa de la convencion desconocida", vMal.errores.some(e => /convencion de salida/.test(e.texto)),
-  JSON.stringify(vMal.errores));
-t("validar avisa del inicial desconocido", vMal.errores.some(e => /inicial desconocido/.test(e.texto)),
   JSON.stringify(vMal.errores));
 
 

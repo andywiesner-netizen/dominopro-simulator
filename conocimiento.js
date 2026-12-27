@@ -276,9 +276,11 @@ function asesorSalida(misFichas) {
 
    · clasico: informa el numero que CASTIGA.
    · moderno: informa el numero que GENERA.
-   · combinado: el jugador decide EN CADA MOMENTO con cual juega. No hay regla
-     automatica de cambio: lo que vale es el sistema que quedo registrado al
-     hacer esa jugada; si no viene (partida vieja), el inicial de su config.
+   · combinado: es UNO solo, no "empieza clasico" o "empieza moderno". El
+     jugador sabe cuando y como informar y su compañero interpretarlo:
+     generalmente moderno al principio y clasico al final, sin ser regla ni
+     dogma. Si se anoto con cual informaba una jugada, vale eso; si no, no se
+     supone ninguno.
 
    La PENSADA DE SALIDA es un eje APARTE del sistema (§6) y, sobre todo, es UNA
    SOLA EN LA MESA: la salida es una, asi que el convenio no es de cada
@@ -287,12 +289,15 @@ function asesorSalida(misFichas) {
      dice si hay fuerza o no en la piedra con la que se sale.
    · calidad: habla de la MANO entera. Buena o Poderosa -> SPP; el resto, CPP.
      Si una mano es Poderosa y Mala a la vez, manda Poderosa.
+   · fuerza-o-calidad: la marca puede hablar de una cosa o de la otra y quien
+     la lee no sabe de cual (Andy). Se cuentan las dos posibilidades y ninguna
+     puntua. Si al salir las dos dan marcas distintas, no se elige por nadie.
    · ninguna: la salida no se marca.
    Las partidas guardadas antes de esto llevaban el convenio por jugador; se
    siguen leyendo, heredando el del salidor. Las jugadas sucesivas (§5.4)
    siguen fuera. */
 const SISTEMAS = ["ninguno", "clasico", "moderno", "combinado"];
-const SALIDAS = ["ninguna", "fuerza", "calidad"];
+const SALIDAS = ["fuerza", "calidad", "fuerza-o-calidad", "ninguna"];
 const CONVENIO_DEFECTO = "fuerza";
 
 /* El convenio de salida que rige: el de la mesa si viene, el que llevaba el
@@ -303,32 +308,31 @@ function convenioSalida(deLaMesa, cfgJugador) {
   return CONVENIO_DEFECTO;
 }
 
-/* configJugador(c) -> {sistema, inicial, salida}
-   Acepta la forma vieja ("clasico") y la nueva ({sistema, combinado:{inicial},
-   salida}). Todos los campos nuevos son opcionales: lo que falte, por defecto.
-   Asi una partida guardada antes de esto se lee sin tocarla. */
+/* configJugador(c) -> {sistema, salida}
+   Acepta la forma vieja ("clasico") y la nueva ({sistema, salida}). Todos los
+   campos son opcionales: lo que falte, por defecto. Asi una partida guardada
+   antes de esto se lee sin tocarla. Las que traen combinado:{inicial} se leen
+   como combinado a secas: ese "empieza" no existe. */
 function configJugador(c) {
   /* Por defecto combinado: es lo que se juega en el alto nivel. `salida` ya no
      es del jugador; solo se conserva para leer partidas guardadas antes de
      moverlo a la mesa, y por eso nace en null. */
-  const d = { sistema: "combinado", inicial: "moderno", salida: null };
+  const d = { sistema: "combinado", salida: null };
   if (!c) return d;
   if (typeof c === "string") { if (SISTEMAS.includes(c)) d.sistema = c; return d; }
   if (SISTEMAS.includes(c.sistema)) d.sistema = c.sistema;
-  const ini = (c.combinado && c.combinado.inicial) || c.inicial;
-  if (ini === "clasico" || ini === "moderno") d.inicial = ini;
   if (SALIDAS.includes(c.salida)) d.salida = c.salida;
   return d;
 }
 
-/* Que sistema rige UNA jugada concreta. Para el combinado manda el que quedo
-   registrado al jugarla; si no viene, el inicial. Devuelve null si no juega
-   con sistema. */
+/* Que sistema rige UNA jugada concreta. Para el combinado, el que quedo
+   anotado al jugarla. Devuelve null si no juega con sistema o si es combinado
+   y no se sabe con cual informaba. */
 function sistemaEnJuego(cfg, sistemaJugada) {
   const c = configJugador(cfg);
   if (c.sistema === "ninguno") return null;
   if (c.sistema !== "combinado") return c.sistema;
-  return (sistemaJugada === "clasico" || sistemaJugada === "moderno") ? sistemaJugada : c.inicial;
+  return (sistemaJugada === "clasico" || sistemaJugada === "moderno") ? sistemaJugada : null;
 }
 
 /* pensadaPara({ficha, lado, numeroCastigado, numeroGenerado, mano, sistema,
@@ -336,7 +340,8 @@ function sistemaEnJuego(cfg, sistemaJugada) {
    mano = mi mano ANTES de jugar (incluye la ficha). jugadas = lo ya puesto en
    la mesa, para poder medir la fuerza adquirida.
    sistema  = "clasico" (forma vieja) o la config entera del jugador.
-   sistemaJugada = para un combinado, con cual juega ESTA jugada.
+   sistemaJugada = para un combinado, con cual informa ESTA jugada. Si no se
+   dice, solo hay marca cuando los dos sistemas dan la misma.
    salida   = convencion de salida, si se quiere forzar aparte de la config.
    Devuelve "CPP", "SPP" o null. */
 function pensadaPara(o) {
@@ -351,6 +356,10 @@ function pensadaPara(o) {
      sobre Mala: un palo de cuatro es juego aunque sobren dobles y fallas. */
   if (o.numeroCastigado === null || o.numeroCastigado === undefined) {
     if (convenio === "ninguna") return null;
+    if (convenio === "fuerza-o-calidad") {
+      const una = c => pensadaPara(Object.assign({}, o, { salida: c }));
+      return una("fuerza") === una("calidad") ? una("fuerza") : null;
+    }
     if (convenio === "calidad") {
       const et = analizarMano(o.mano).etiquetas;
       return (et.includes("Poderosa") || et.includes("Buena")) ? "SPP" : "CPP";
@@ -370,12 +379,17 @@ function pensadaPara(o) {
   if (t[0] === t[1]) return cuantas(t[0]) >= 2 ? "CPP" : "SPP";
 
   // Mixta en clasico: informa el numero castigado.
-  if (sistema === "clasico") return cuantas(o.numeroCastigado) >= 2 ? "CPP" : "SPP";
+  const enClasico = cuantas(o.numeroCastigado) >= 2 ? "CPP" : "SPP";
+  if (sistema === "clasico") return enClasico;
 
   // Mixta en moderno: informa el numero generado. SPP si tengo fuerza en el,
   // contando la ficha que juego (de origen o adquirida).
   const a = analizarMano(o.mano, o.jugadas || []);
-  return a.porPalo[o.numeroGenerado].fuerza ? "SPP" : "CPP";
+  const enModerno = a.porPalo[o.numeroGenerado].fuerza ? "SPP" : "CPP";
+  if (sistema === "moderno") return enModerno;
+
+  // Combinado sin saber con cual informa: no se elige por el.
+  return enClasico === enModerno ? enClasico : null;
 }
 
 /* ---------- leer a un combinado: deducir, no mirar la marca ----------
@@ -620,8 +634,9 @@ function leerPensadas(secuencia, sistemas, opciones) {
     const doble = t[0] === t[1];
     // la marca Clas/Mod solo vale para las jugadas del propio lector
     const propia = o.yo !== undefined && o.yo !== null && s.jugador === o.yo;
-    const deduce = !!cre || (cfg.sistema === "combinado" && !propia);
     const sis = sistemaEnJuego(cfg, propia ? s.sistema : null);
+    // sis null = combinado y no consta con cual informaba: las dos lecturas
+    const deduce = !!cre || (cfg.sistema === "combinado" && !sis);
 
     let n = null, dice = null, opcs = null, coinciden = false;
 
@@ -629,16 +644,26 @@ function leerPensadas(secuencia, sistemas, opciones) {
       por[s.jugador].juego = s.pensada === "SPP" ? "bueno" : "malo";
       dice = s.pensada === "SPP" ? "salio declarando buen juego"
                                  : "salio declarando juego malo o complicado";
-    } else if (doble) {
+    } else if (esSalida && convenioMesa(cfg) === "fuerza-o-calidad") {
+      dice = s.pensada === "SPP" ? "o tiene fuerza en esa ficha, o tiene buen juego"
+        : "o no tiene fuerza en esa ficha, o tiene un juego malo";
+    } else if (doble && !esSalida) {
       // los dos sistemas dicen lo mismo: lectura firme, sin ambiguedad
       n = t[0]; coinciden = true;
       if (s.pensada === "CPP") { anota(s.jugador, "tieneMas", n, 1); dice = "tiene mas " + NOMBRE_PALO[n]; }
       else { anota(s.jugador, "noTiene", n, 1); dice = "no le quedan mas " + NOMBRE_PALO[n]; }
     } else if (esSalida) {
-      /* Salida mixta por fuerza: la marca del asesor habla del acompañamiento
+      /* Salir con un doble por fuerza no se lee como un doble en partida:
+         · SPP es salir sin pensada previa, no "no me quedan mas" (Practica,
+           lamina 3: 1-1 SPP con cuatro unos);
+         · CPP dice que a lo sumo tiene uno mas, o que lleva juego malo (Andy).
+           Son dos posibilidades: se cuenta, pero no puntua.
+         Salida mixta por fuerza: la marca del asesor habla del acompañamiento
          de la ficha con la que sale, no de un numero de la mesa, asi que no se
          le atribuye un palo concreto. Se deja la nota y nada mas. */
-      dice = s.pensada === "SPP" ? "salio sin pensada previa" : "salio con pensada previa";
+      dice = s.pensada === "SPP" ? "salio sin pensada previa"
+        : doble ? "a lo sumo le queda una mas de " + NOMBRE_PALO[t[0]] + ", o tiene un juego malo"
+        : "salio con pensada previa";
     } else if (deduce) {
       const pm0 = pesoModernoEn(avance, dominio);
       // con creencia, el reparto sale de ella; si no, de la doctrina
@@ -826,9 +851,11 @@ function pensadaSugerida(estado, m, secuencia) {
   const doble = t && t[0] === t[1];
   let texto;
   if (esSalida) {
-    texto = convenio === "calidad"
+    const una = c => pensadaSugerida(Object.assign({}, estado, { convenio: c }), m, secuencia).texto;
+    texto = convenio === "fuerza-o-calidad" ? una("fuerza") + ", y " + una("calidad")
+      : convenio === "calidad"
       ? (marca === "SPP" ? "tu mano es buena" : "tu mano no es de las buenas")
-      : (marca === "SPP" ? "sales sin acompanamiento" : "sales con acompanamiento");
+      : (marca === "SPP" ? "sales sin pensada previa" : "sales con pensada previa");
   } else if (doble) {
     texto = marca === "CPP" ? "te quedan mas " + NOMBRE_PALO[m.castiga] + " aparte del doble"
                             : "el doble era tu unica de " + NOMBRE_PALO[m.castiga];
@@ -906,8 +933,9 @@ function sugerirJugada(estado) {
     ? configJugador((estado.sistemas || {})[salidorSeat]) : null;
   // la convencion de salida no depende del sistema: quien no lleva sistema en
   // partida puede haber marcado su salida igual, y se lee igual
-  const salidaPorCalidad = convenioSalida(estado.convenio, cfgSalidor) === "calidad";
-  const paloSalidaFuerte = (salidorCompanero && !salidaPorCalidad && sal.pensada === "SPP" && nums) ? nums : null;
+  const convSalida = convenioSalida(estado.convenio, cfgSalidor);
+  const salidaPorCalidad = convSalida === "calidad";
+  const paloSalidaFuerte = (salidorCompanero && convSalida !== "fuerza-o-calidad" && !salidaPorCalidad && sal.pensada === "SPP" && nums) ? nums : null;
   const juegoSalidor = (salidaPorCalidad && sal.pensada) ? (sal.pensada === "SPP" ? "bueno" : "malo") : null;
   const companeroBuenJuego = salidorCompanero && juegoSalidor === "bueno";
   const companeroMalJuego  = salidorCompanero && juegoSalidor === "malo";
