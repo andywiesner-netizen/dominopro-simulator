@@ -305,6 +305,10 @@ window.addEventListener("resize",()=>{
 });
 // posición de cada asiento en la mesa (según el giro): seat en la posición 'pos' = (pos+viewAnchor)%4
 function seatAtPos(pos){return (pos+viewAnchor)%4;}
+// "RI · Oeste · 7·44p" en trozos: en vertical los laterales van uno por línea
+function etiquetaBanda(...trozos){
+  return trozos.map(t=>`<span class="lt">${t}</span>`).join('<span class="ls"> · </span>');
+}
 function renderBand(id,pos,ctx){
   const el=document.getElementById(id);if(!el)return;el.innerHTML="";
   const seat=seatAtPos(pos);
@@ -312,7 +316,7 @@ function renderBand(id,pos,ctx){
   const isCur=(seat===ctx.cur);
   el.classList.toggle("active",isCur);
   const lab=document.createElement("div");lab.className="lbl";
-  lab.innerHTML=`${isCur?"▸ ":""}${ROLE[seat]} · ${POS_COMPASS[pos]} · ${GS.hands[seat].size}·${pipsOf(GS.hands[seat])}p`;
+  lab.innerHTML=etiquetaBanda((isCur?"▸ ":"")+ROLE[seat],POS_COMPASS[pos],`${GS.hands[seat].size}·${pipsOf(GS.hands[seat])}p`);
   const wrap=document.createElement("div");wrap.className=portrait?"hand":"handv";
   const vis=ctx.showAll||isCur||seat===0;      // TÚ siempre visible
   [...GS.hands[seat]].sort((a,b)=>pip(kt(b))-pip(kt(a))).forEach(k=>{
@@ -693,6 +697,19 @@ function bloqueSalida(sal){
     <div style="font-size:.7rem;margin-top:4px">Confianza: <b style="color:${col}">${sal.confianza}</b></div>
   </div>`;
 }
+/* Qué quiere decir cada etiqueta: la misma condición con que la pone
+   analizarMano (conocimiento.js), en palabras. Mala, Regular y Buena salen
+   de la teoría del Taller; Poderosa la definió Andy (desde 4 de un palo).
+   Equilibrada aún no aplica su definición (sin fallas y máximo 3 de un palo):
+   aquí la condición es de la app y se dice así. */
+const ETIQUETAS_TALLER=["Mala","Regular","Buena","Poderosa"];
+const TXT_ETIQUETA={
+  Mala:"2 o más dobles y 2 o más fallas",
+  Regular:"2 dobles, 2 fallas, o un doble y una falla",
+  Buena:"sin dobles ni fallas",
+  Poderosa:"4 o más fichas de un palo",
+  Equilibrada:"sin fallas y sin fuerza en ningún palo",
+};
 function panelMano(a,salida){
   const fila=(izq,der)=>`<div class="row"><span class="muted">${izq}</span><span>${der}</span></div>`;
   const palos=a.porPalo.map(x=>{
@@ -707,11 +724,16 @@ function panelMano(a,salida){
   const etiq=a.etiquetas.length
     ? a.etiquetas.map(e=>`<span class="badge" style="position:static;display:inline-block;margin:0 4px 4px 0">${e}</span>`).join("")
     : `<span class="muted">sin etiqueta del taller</span>`;
+  const explica=(intro,es)=>es.length
+    ? `<div class="muted" style="font-size:.7rem;margin-top:2px">${intro} ${
+        es.map(e=>`<b>${e}</b>: ${TXT_ETIQUETA[e]}`).join(" · ")}.</div>` : "";
+  const etiqTxt=explica("Según el Taller.",a.etiquetas.filter(e=>ETIQUETAS_TALLER.includes(e)))
+    +explica("Criterio de la app, no del Taller.",a.etiquetas.filter(e=>!ETIQUETAS_TALLER.includes(e)));
   // Los porcentajes del taller describen la mano REPARTIDA, de 7. A media
   // partida siguen siendo útiles como referencia, pero hay que decir que ya
   // no es una mano de 7 o el panel estaría mintiendo.
   const aviso=a.n===7?"":`<div class="muted center" style="font-size:.7rem;margin-bottom:4px">Te quedan ${a.n} fichas: los porcentajes de referencia son de manos de 7.</div>`;
-  return `<div class="ovcard" style="max-height:82vh;overflow:auto">
+  return `<div class="ovcard alta">
     <div class="center" style="margin-bottom:4px"><b>🔎 Tu mano (Sur)</b></div>
     ${aviso}
     ${fichasHTML(a.fichas)}
@@ -729,8 +751,8 @@ function panelMano(a,salida){
       ${palos}
       ${frec}
     </div>
-    <div class="probpanel"><div class="center">${etiq}</div></div>
-    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
+    <div class="probpanel"><div class="center">${etiq}</div>${etiqTxt}</div>
+    <button class="btn ghost cerrarfijo" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
   </div>`;
 }
 $("#tbMano").onclick=()=>{
@@ -853,7 +875,7 @@ function selectorSistema(seat){
     `<option value="${v}"${actual===v?" selected":""}>${txt}</option>`).join("");
   return `<span class="campocfg" title="Cómo informa ${ROLE[seat]} durante la mano: clásico marca el número que castiga, moderno el que genera, combinado alterna entre los dos y se conmuta en la mesa.">`+
     `<b class="rotcfg">Sistema</b>`+
-    `<select class="selsis" data-seat="${seat}" data-campo="sistema">${op}</select></span>`;
+    `<select class="selsis" aria-label="Sistema de ${ROLE[seat]}" data-seat="${seat}" data-campo="sistema">${op}</select></span>`;
 }
 document.addEventListener("change",ev=>{
   const sel=ev.target.closest(".selsis");
@@ -1025,7 +1047,7 @@ function panelSugerir(s,ia){
              ? "✅ Coincide con el consejo."
              : "↔️ No coincide: la IA ve las cuatro manos; el consejo solo lo que tú sabes."}</div>
        </div>` : "";
-  return `<div class="ovcard" style="max-height:82vh;overflow:auto">
+  return `<div class="ovcard alta">
     <div class="center" style="margin-bottom:4px"><b>💡 Jugada sugerida</b></div>
     <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0">
       ${tileHTML(t[0],t[1],"md")}
@@ -1043,7 +1065,7 @@ function panelSugerir(s,ia){
     ${bloqueLecturas(s.lecturas)}
     ${bloqueCreencias(s.creencias)}
     ${bloqueIA}
-    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
+    <button class="btn ghost cerrarfijo" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
   </div>`;
 }
 $("#tbSug").onclick=()=>{

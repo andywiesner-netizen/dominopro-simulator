@@ -90,8 +90,8 @@
 
     const lab = document.createElement("div");
     lab.className = "lbl";
-    lab.innerHTML = `${ROLE[asiento]} · ${POS_COMPASS[pos]} · <b>${n}</b>/7` +
-      (typeof selectorSistema === "function" ? "<br>" + selectorSistema(asiento) : "");
+    lab.innerHTML = etiquetaBanda(ROLE[asiento], POS_COMPASS[pos], `<b>${n}</b>/7`) +
+      (typeof selectorSistema === "function" ? selectorSistema(asiento) : "");
 
     const wrap = document.createElement("div");
     wrap.className = dePie ? "hand" : "handv";
@@ -235,7 +235,25 @@
     return !!(el && el.closest("#dcenter"));
   }
 
+  // Quita el fantasma y los escuchadores del arrastre en curso y lo devuelve.
+  function limpiarArrastre() {
+    if (!arrastre) return null;
+    const a = arrastre;
+    arrastre = null;
+    a.fantasma.remove();
+    document.querySelectorAll(".band.zona").forEach((z) => z.classList.remove("encima"));
+    a.el.removeEventListener("pointermove", mover);
+    a.el.removeEventListener("pointerup", soltar);
+    a.el.removeEventListener("pointercancel", soltar);
+    return a;
+  }
+
   function empezar(ev) {
+    // Un segundo dedo (zoom) aborta el gesto, hubiera arrastre o no: ni fantasma
+    // colgado ni clic pendiente. La siguiente pulsación primaria empieza limpia.
+    limpiarArrastre();
+    huboArrastre = !ev.isPrimary;
+    if (!ev.isPrimary) return;
     if (GS) return; // solo durante el reparto
     const ficha = ev.target.closest(".dealtile");
     if (!ficha) return;
@@ -284,14 +302,13 @@
   }
 
   function soltar(ev) {
-    if (!arrastre) return;
-    const { k, fantasma, el, movido, desdeBanda } = arrastre;
-    fantasma.remove();
-    document.querySelectorAll(".band.zona").forEach((z) => z.classList.remove("encima"));
-    el.removeEventListener("pointermove", mover);
-    el.removeEventListener("pointerup", soltar);
-    el.removeEventListener("pointercancel", soltar);
-    arrastre = null;
+    const a = limpiarArrastre();
+    if (!a) return;
+    if (ev.type === "pointercancel") { // gesto abortado (zoom): nada cambia
+      huboArrastre = true;
+      return;
+    }
+    const { k, movido, desdeBanda } = a;
     huboArrastre = movido;
 
     if (!movido) {

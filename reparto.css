@@ -1,10 +1,11 @@
 /* ===== Reparto sobre la mesa ===== */
 
 /* El navegador móvil interpreta un arrastre hacia abajo como scroll y se
-   lleva el gesto. touch-action:none se lo impide dentro de la mesa. */
+   lleva el gesto. pinch-zoom se lo impide con un dedo dentro de la mesa,
+   pero deja ampliar con dos (none bloqueaba también el zoom). */
 #simGame.repartiendo .felt,
 #simGame.repartiendo .dcenter,
-#simGame.repartiendo .band { touch-action: none; }
+#simGame.repartiendo .band { touch-action: pinch-zoom; }
 
 .dealtitulo {
   color: #eaf6ea; font-size: .82rem; font-weight: 800;

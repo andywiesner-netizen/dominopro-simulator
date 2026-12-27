@@ -252,7 +252,7 @@
   .dcenter .banner{position:static; margin:0;}
   #dpanel{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:60; max-width:92%; width:340px; display:none;}
   /* arrastrar una ficha de la mano al tablero para jugarla */
-  .pick.playable{touch-action:none;}          /* que el móvil no se lleve el gesto como scroll */
+  .pick.playable{touch-action:pinch-zoom;}    /* que el móvil no se lleve el gesto como scroll; el zoom sí */
   .dragghost{position:fixed; top:0; left:0; z-index:9999; pointer-events:none;
              filter:drop-shadow(0 6px 10px rgba(0,0,0,.55));}
   #dcenter.dropOk{outline:2px dashed var(--gold); outline-offset:-6px; border-radius:12px;}
@@ -335,8 +335,8 @@
   .convmesa select{font-size:.74rem; padding:2px 6px; border-radius:7px;
                    border:1px solid rgba(255,255,255,.25); background:#0d2410; color:var(--ivory);}
   .band .campocfg{display:block; margin-top:3px;}
-  .band .rotcfg{display:block; font-size:.5rem; font-weight:800; letter-spacing:.7px;
-                text-transform:uppercase; color:var(--dim); line-height:1.3;}
+  .band .rotcfg{display:block; font-size:.64rem; font-weight:800; letter-spacing:.3px;
+                color:var(--ivory); line-height:1.3;}
   .selsis{display:block; width:100%; max-width:100%; font-size:.6rem; padding:1px 3px;
           border-radius:6px; border:1px solid rgba(255,255,255,.25);
           background:#0d2410; color:var(--ivory); margin:1px auto 0;}
@@ -362,6 +362,11 @@
              color:var(--gold); text-align:center;}
 
   .ovcard{background:#12331a; border:1px solid var(--gold); border-radius:14px; padding:14px; box-shadow:0 12px 34px #000b; color:var(--ivory);}
+  /* Paneles largos (Mano y Sugerir): dvh descuenta la barra del navegador, que
+     con vh dejaba el fondo fuera de la vista, y Cerrar queda pegado abajo. */
+  .ovcard.alta{overflow:auto; padding-bottom:0; max-height:82vh; max-height:min(82dvh, calc(100dvh - 110px));}
+  .btn.cerrarfijo{position:sticky; bottom:14px; z-index:1; background:#12331a; margin-bottom:14px;
+                  box-shadow:0 0 0 14px #12331a;}
   /* El aviso "gira el teléfono" ya no se usa: en vertical hay layout propio.
      El nodo sigue en el HTML pero no se muestra nunca. */
   #rotateHint{display:none !important;}
@@ -374,6 +379,9 @@
      fillBoardChain() mide la ficha real y está enganchado al resize.
      Geometría (padding p, mitad h): acostada (2h+2+2p+2) x (h+2p+2). */
   @media (orientation:portrait) and (max-width:820px){
+
+    /* la barra ocupa dos filas: que no tape el título de los paneles largos */
+    .ovcard.alta{max-height:min(82dvh, calc(100dvh - 176px));}
 
     /* --- rivales (Norte, Este, Oeste): fichas chicas, boca abajo o no --- */
     #simGame .band.norte, #simGame .band.este, #simGame .band.oeste{padding:4px 3px; gap:2px;}
@@ -410,18 +418,21 @@
     #simGame .band.oeste .star{font-size:.75rem; top:-7px; left:-5px;}
     /* La etiqueta lateral ("RI · Oeste · 7·31p") es más ancha que la columna
        de fichas: en horizontal es ella la que fija el ancho de la columna
-       (~110px), y dos columnas así no dejan tablero. Aquí se parte en líneas. */
+       (~110px), y dos columnas así no dejan tablero. Aquí va un trozo por
+       línea (RI / Oeste / 7·31p), que cabe con cualquier letra del sistema. */
     #simGame .band.este .lbl, #simGame .band.oeste .lbl{
-      white-space:normal; max-width:52px; text-align:center;
-      line-height:1.15; letter-spacing:.3px; font-size:.6rem;
+      white-space:nowrap; width:52px; text-align:center;
+      line-height:1.2; letter-spacing:0; font-size:.64rem;
     }
+    #simGame .band.este .lbl .lt, #simGame .band.oeste .lbl .lt{display:block;}
+    #simGame .band.este .lbl .ls, #simGame .band.oeste .lbl .ls{display:none;}
     #simGame .band.norte .lbl{font-size:.6rem; letter-spacing:.5px;}
 
     /* --- tablero: fichas de la cadena a 40x23 (dobles 23x40). Las mismas
            medidas valen para las fichas del reparto (montón y bandas), que
            reparto.js pinta con la clase .sm fuera de .board: sin esto, en
            vertical el montón iba a 3 por fila y desbordaba un contenedor que
-           lleva touch-action:none (no se puede desplazar con el dedo). --- */
+           lleva touch-action:pinch-zoom (no se desplaza con un dedo). --- */
     /* .dcenter es contenedor con scroll y viene centrado: si algo desborda
        (teléfono más angosto, reparto con el montón lleno), 'center' parte el
        exceso por los dos lados y la mitad de arriba queda fuera del rango
@@ -445,4 +456,16 @@
     #simGame .band.sur .domino.md .divider{height:20px;}
     #simGame .band.sur .domino.md.vert .divider{width:20px; height:2px;}
     #simGame .band.sur .lbl{font-size:.62rem;}
+  }
+
+  /* ===================== MESA EN HORIZONTAL BAJITA =====================
+     Siete fichas destapadas a tamaño normal en un lateral no caben en el alto
+     de un teléfono: la columna desbordaba y su etiqueta (RI · Oeste · 7·44p)
+     quedaba debajo de la barra. Mismas medidas que en vertical, solo aquí. */
+  @media (orientation:landscape) and (max-height:480px){
+    #simGame .band.este .handv, #simGame .band.oeste .handv{gap:6px;}
+    #simGame .band.este .domino.md, #simGame .band.oeste .domino.md{padding:3px; border-radius:6px;}
+    #simGame .band.este .domino.md .half, #simGame .band.oeste .domino.md .half{width:16px; height:16px; padding:2px;}
+    #simGame .band.este .domino.md .pip, #simGame .band.oeste .domino.md .pip{width:3px; height:3px;}
+    #simGame .band.este .domino.md .divider, #simGame .band.oeste .domino.md .divider{height:16px;}
   }
