@@ -121,7 +121,9 @@ const Intentos = (function () {
       : (C.asesorSalida(estado.miMano).alternativas || []).map(a =>
           ({ ficha: a.ficha, razones: [{ peso: null, principio: "salida", texto: a.nota }] }));
     const opciones = [monta(s.recomendada, s.razones, s.contras || [])]
-      .concat(otras.map(a => monta(a, a.razones || [], [])));
+      .concat(otras.map(a => monta(a, a.razones || [], [])))
+      // el asesor de salida puede nombrar la misma ficha por dos motivos
+      .filter((o, i, l) => l.findIndex(x => x.clave === o.clave) === i);
     return { recomendada: opciones[0].clave, opciones: opciones, confianza: s.confianza,
              desempate: s.desempate ? s.desempate.texto : null,
              aviso: (s.pensada && s.pensada.aviso) || null, legales: legales };

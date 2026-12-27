@@ -2364,6 +2364,9 @@ function resolverEjercicio(id,filtros){
   let ficha=null, clave=null, pensada=null, pidio=false;
   const pinta=()=>{
     const antes=$("#dpanel .ovcard"), alto=antes&&antes.dataset.ej===id?antes.scrollTop:0;
+    // repintar quita el boton pulsado: se devuelve el foco a su equivalente
+    const act=antes&&antes.contains(document.activeElement)?document.activeElement:null;
+    const foco=act&&(["rf","rc","rp"].filter(k=>act.dataset[k]).map(k=>`#dpanel [data-${k}="${act.dataset[k]}"]`)[0]||(act.id==="rsReco"?"#rsPanelReco":null));
     const deFicha=posibles.filter(j=>j.ficha===ficha);
     const reco=ia&&ia.opciones[0];
     dpanel(`<div class="ovcard alta" data-ej="${id}">
@@ -2374,10 +2377,10 @@ function resolverEjercicio(id,filtros){
         const hay=posibles.some(j=>j.ficha===k);
         return `<button class="fichaop${ficha===k?" on":""}" data-rf="${k}" aria-label="Ficha ${k}" aria-pressed="${ficha===k}"${hay?"":" disabled"}>${tileK(k,"sm")}</button>`;}).join("")}</div>
       ${deFicha.length>1?`<div class="muted" style="font-size:.72rem">¿Por qué punta?</div>
-        <div class="btnrow grow">${deFicha.map(j=>`<button class="btn ${clave===j.clave?"gold":"ghost"}" data-rc="${j.clave}">${j.lado==="I"?"Izquierda":"Derecha"} (${j.castiga})</button>`).join("")}</div>`:""}
+        <div class="btnrow grow">${deFicha.map(j=>`<button class="btn ${clave===j.clave?"gold":"ghost"}" data-rc="${j.clave}" aria-pressed="${clave===j.clave}">${j.lado==="I"?"Izquierda":"Derecha"} (${j.castiga})</button>`).join("")}</div>`:""}
       ${marca?`<div class="muted" style="font-size:.72rem;margin-top:8px">¿Con qué pensada?</div>
-        <div class="btnrow grow">${["CPP","SPP"].map(p=>`<button class="btn ${pensada===p?"gold":"ghost"}" data-rp="${p}">${p}</button>`).join("")}</div>`:""}
-      ${pidio&&reco?`<div class="probpanel" id="rsPanelReco" style="margin-top:10px"><div class="muted" style="font-size:.72rem">La IA recomienda, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}:</div>
+        <div class="btnrow grow">${["CPP","SPP"].map(p=>`<button class="btn ${pensada===p?"gold":"ghost"}" data-rp="${p}" aria-pressed="${pensada===p}">${p}</button>`).join("")}</div>`:""}
+      ${pidio&&reco?`<div class="probpanel" id="rsPanelReco" tabindex="-1" style="margin-top:10px"><div class="muted" style="font-size:.72rem">La IA recomienda, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}:</div>
         ${opcionHTML(reco,"")}<div class="muted" style="font-size:.68rem">La decisión sigue siendo tuya.</div></div>`:""}
       <div class="cerrarfijo dos">
         <button class="btn gold" id="rsOk"${clave&&(pensada||!marca)?"":" disabled"}>Responder</button>
@@ -2385,6 +2388,7 @@ function resolverEjercicio(id,filtros){
           ${reco&&!pidio?'<button class="btn ghost sec" id="rsReco">Ver recomendación</button>':""}
           <button class="btn ghost sec" id="rsNose">No sé, muéstrame</button></div></div></div>`);
     $("#dpanel .ovcard").scrollTop=alto;
+    const vuelve=foco&&$(foco); if(vuelve)vuelve.focus({preventScroll:true});
     document.querySelectorAll("#dpanel [data-rf]").forEach(b=>b.onclick=()=>{
       ficha=b.dataset.rf; const l=posibles.filter(j=>j.ficha===ficha);
       clave=l.length===1?l[0].clave:null; pinta();

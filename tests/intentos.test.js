@@ -57,6 +57,8 @@ t("salida por fuerza: marca solo en la que da el asesor, y SPP es sin pensada pr
 const salVarios = JSON.parse(JSON.stringify(salida)); salVarios.partida.manos.S = ["6-6", "5-5", "4-4", "0-1", "0-0", "0-2", "2-3"];
 eq("con varios dobles enseña los demas que contempla el asesor", I.opcionesIA(salVarios).opciones.map(o => o.ficha),
   ["6-6", "0-0", "5-5", "4-4"]);
+salVarios.partida.manos.S = ["5-5", "0-5", "1-5", "2-5", "3-5", "0-0", "4-6"];
+eq("si el asesor nombra dos veces la misma ficha, sale una", I.opcionesIA(salVarios).opciones.map(o => o.ficha), ["0-0", "5-5"]);
 const sinMano = JSON.parse(JSON.stringify(ej)); sinMano.partida.manos.S = null;
 t("sin conocer la mano no hay recomendacion", I.opcionesIA(sinMano) === null);
 const otrasManos = JSON.parse(JSON.stringify(ej)); ["E", "N", "O"].forEach(L => { otrasManos.partida.manos[L] = null; });
