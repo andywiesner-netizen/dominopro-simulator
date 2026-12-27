@@ -36,6 +36,7 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 | `clasificacion.test.js` | ejes, temas y filtros de la clasificación |
 | `combinado.test.js` | lectura del sistema combinado |
 | `creencia.test.js` | deducción del sistema que usa cada jugador |
+| `intentos.test.js` | ejercicio en dos tiempos: respuesta guardada, opciones de la IA con su fuente, reparto de otros |
 | `lectura-pensadas.test.js` | lectura de las pensadas (CPP/SPP) |
 | `nube.test.js` | enlace para compartir partidas |
 | `partida.test.js` | formato de partida, texto y validación |
@@ -54,6 +55,19 @@ Taller las lista al final, para arbitraje: no cuentan como error ni como acierto
 `tests/calibrar.js`, `tests/mecanismo.js` y `tests/torneo.js` no son pruebas:
 miden y reportan. La interfaz no tiene tests.
 
+## Resolver un ejercicio
+
+En **Partida → Ejercicios → Resolver** el alumno decide primero, sin ver nada de
+la IA. Puede pedir la recomendación antes de responder, o contestar «No sé,
+muéstrame». Al responder ve las opciones de la IA con sus razones y la fuente de
+cada una: la lámina del Taller, o «criterio de la app» si no hay lámina. No se
+puntúa ni se adapta a ningún nivel.
+
+Cada respuesta se guarda en el dispositivo (`intentos_v1`) como JSON plano, con
+ids que no cambian y las etiquetas en una lista por parámetro, para poder
+subirlas más adelante. «Cómo lo resolvieron otros» solo aparece si hay
+respuestas de otras personas; hoy, sin nube, no las hay.
+
 ## Estructura
 
 - `index.html`, `styles.css`, `reparto.css` — página y estilos.
@@ -62,6 +76,7 @@ miden y reportan. La interfaz no tiene tests.
 - `clasificacion.js` — ejes y temas con que se clasifican partidas y ejercicios.
 - `partida.js` — la partida como JSON y como texto, y su validación.
 - `ejercicios.js` — un ejercicio como partida recortada hasta una decisión.
+- `intentos.js` — el ejercicio en dos tiempos: la respuesta del alumno y con qué se compara.
 - `torneo.js` — partidas simuladas entre jugadores movidos por el sugeridor.
 - `nube.js` — compartir una partida dentro del enlace; hoy sin servidor.
 - `ui.js` — la interfaz: mesa, paneles, biblioteca y ejercicios.

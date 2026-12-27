@@ -367,6 +367,27 @@
   .ovcard.alta{overflow:auto; padding-bottom:0; max-height:82vh; max-height:min(82dvh, calc(100dvh - 110px));}
   .btn.cerrarfijo{position:sticky; bottom:14px; z-index:1; background:#12331a; margin-bottom:14px;
                   box-shadow:0 0 0 14px #12331a;}
+  .cerrarfijo.dos{position:sticky; bottom:0; z-index:1; background:#12331a; padding:10px 0 14px;}
+  /* Ejercicio en dos tiempos */
+  #rsOk{width:100%; margin-bottom:8px;}
+  @media (orientation:landscape) and (max-height:480px){
+    .cerrarfijo.dos:has(#rsOk){display:flex; gap:8px;}
+    #rsOk{width:auto; flex:1; margin:0;}
+    .cerrarfijo.dos .btnrow{flex:2; flex-wrap:nowrap;}
+    .cerrarfijo.dos .btn{min-width:0; padding:8px 6px; font-size:.76rem;}
+  }
+  .manoresp{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0;}
+  .fichaop{background:transparent; border:2px solid transparent; border-radius:10px; padding:6px; min-width:44px; min-height:44px;
+           display:inline-flex; align-items:center; justify-content:center;}
+  .fichaop.on{border-color:var(--gold); background:rgba(255,209,102,.18);}
+  .fichaop:disabled{opacity:.4;}
+  .btn.sec{font-weight:600; font-size:.8rem;}
+  .btn.volverej{padding:6px 10px; margin-bottom:6px;}
+  .opcionia ~ details summary{font-size:.8rem; padding:8px 0; cursor:pointer;}
+  .opcionia{border-top:1px solid rgba(255,255,255,.14); padding:8px 0; font-size:.82rem;}
+  .opcionia .rotulo, .row .rotulo{color:var(--gold); font-size:.7rem; font-weight:800;}
+  .razon{font-size:.76rem; margin-top:4px;}
+  .razon .fuente{display:block; color:var(--dim); font-size:.68rem;}
   /* El aviso "gira el teléfono" ya no se usa: en vertical hay layout propio.
      El nodo sigue en el HTML pero no se muestra nunca. */
   #rotateHint{display:none !important;}

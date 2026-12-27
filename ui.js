@@ -2203,10 +2203,10 @@ function crearEjercicio(partida, n, extra){
 }
 
 /* Diagrama de la mesa para la ficha y para la hoja impresa: la linea de
-   fichas en el orden en que estan puestas. No usa la geometria de la mesa,
+   fichas como estan puestas, de izquierda a derecha. No usa la geometria de la mesa,
    que necesita medir el DOM y no sirve para imprimir. */
 function diagramaMesa(pos){
-  const seq=(pos.secuencia||[]).map(s=>kt(s.ficha));
+  const seq=Intentos.enOrdenDeMesa(pos.secuencia).map(s=>kt(s.ficha));
   if(!seq.length)return `<div class="muted">Mesa vacía</div>`;
   let linea; try{ linea=orientedLine(seq); }catch(e){ linea=seq.map(t=>({a:t[0],b:t[1]})); }
   return `<div class="diagrama">`+
@@ -2229,7 +2229,8 @@ function panelEjercicios(filtros){
         <span>${(ej.titulo||"(sin título)").replace(/</g,"&lt;")}</span></label>
       <div class="muted" style="width:100%;font-size:.68rem">${r.ejes||"sin clasificar"}${r.temas?" · "+r.temas:""}</div>
       <div class="btnrow" style="width:100%;margin-top:4px">
-        <button class="btn gold" data-ejver="${ej.id}">Ver</button>
+        <button class="btn gold" data-ejres="${ej.id}">Resolver</button>
+        <button class="btn ghost" data-ejver="${ej.id}">Ver solución</button>
         <button class="btn ghost" data-ejclas="${ej.id}">Clasificar</button>
         <button class="btn red" data-ejdel="${ej.id}">Borrar</button>
       </div></div>`;
@@ -2256,6 +2257,7 @@ function panelEjercicios(filtros){
   $("#ejImprimir").onclick=()=>panelImprimir(
     (panelEjercicios._sel&&panelEjercicios._sel.length)
       ? todos.filter(e=>panelEjercicios._sel.indexOf(e.id)>=0) : lista);
+  document.querySelectorAll("#dpanel [data-ejres]").forEach(b=>b.onclick=()=>resolverEjercicio(b.dataset.ejres,filtros));
   document.querySelectorAll("#dpanel [data-ejver]").forEach(b=>b.onclick=()=>verEjercicio(b.dataset.ejver,filtros));
   document.querySelectorAll("#dpanel [data-ejclas]").forEach(b=>b.onclick=()=>clasificarEjercicio(b.dataset.ejclas,filtros));
   document.querySelectorAll("#dpanel [data-ejdel]").forEach(b=>b.onclick=()=>{
@@ -2296,6 +2298,177 @@ function verEjercicio(id, filtros){
     <div class="btnrow grow" style="margin-top:8px">
       <button class="btn ghost" id="ejVolver">← Ejercicios</button></div></div>`);
   $("#ejVolver").onclick=()=>panelEjercicios(filtros);
+}
+/* ---------- resolver en dos tiempos ----------
+   Primero decide el alumno, sin ver nada de la IA. Puede pedir la
+   recomendacion antes de responder: el boton esta a la vista pero no manda, y
+   queda anotado que la pidio. Al responder se compara. Lo que se guarda y lo
+   que se compara sale de intentos.js; aqui solo se pinta. */
+const CLAVE_INTENTOS="intentos_v1", CLAVE_AUTOR="autor_local_v1";
+function leerIntentos(){
+  let l=[]; try{ l=JSON.parse(localStorage.getItem(CLAVE_INTENTOS)||"[]"); }catch(e){ l=[]; }
+  return Array.isArray(l)?l:[];
+}
+function idNuevo(pref){
+  try{ if(crypto.randomUUID)return pref+crypto.randomUUID(); }catch(e){}
+  return pref+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12);
+}
+/* Quien responde, sin cuenta: un id al azar de este dispositivo. No dice nada
+   de la persona; sirve para no contar dos veces lo mismo cuando haya nube. */
+function autorLocal(){
+  let a=null; try{ a=localStorage.getItem(CLAVE_AUTOR); }catch(e){}
+  if(!a){ a=idNuevo("a-"); try{ localStorage.setItem(CLAVE_AUTOR,a); }catch(e){} }
+  return a;
+}
+function guardarIntento(i){
+  const l=leerIntentos(); l.push(i);
+  try{ localStorage.setItem(CLAVE_INTENTOS,JSON.stringify(l)); return true; }
+  catch(e){ toast("No se pudo guardar: memoria llena"); return false; }
+}
+const htmlSeguro=t=>String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const NOMBRE_LADO={I:"por la izquierda",D:"por la derecha"};
+const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en ${NOMBRE_SIS[p.sistema]}`:""}${p.texto?": "+p.texto:""}`).join(" · ");
+function razonesHTML(o){
+  const una=(r,signo)=>`<div class="razon">${signo} ${htmlSeguro(r.texto)}<span class="fuente">${r.fuente.texto}</span></div>`;
+  return o.razones.map(r=>una(r,"+")).join("")+o.contras.map(r=>una(r,"−")).join("")
+    ||`<div class="muted" style="font-size:.72rem">Sin razones de peso.</div>`;
+}
+function opcionHTML(o,rotulo){
+  return `<div class="opcionia">
+    <div><b>${o.ficha}</b> ${o.lado?NOMBRE_LADO[o.lado]:"de salida"}${rotulo?` <span class="rotulo">${rotulo}</span>`:""}
+      ${o.puntos===null?"":`<span class="muted" style="float:right">${o.puntos}</span>`}</div>
+    ${razonesHTML(o)}
+    ${o.pensadas.length?`<div class="razon">Pensada: ${marcaPensadas(o.pensadas)}</div>`:""}
+  </div>`;
+}
+// lo jugado hasta ahora, con su pensada: es lo que se ve y se oye en la mesa
+function jugadoHTML(ej,pos){
+  if(!pos.hist.length)return "";
+  return `<div class="muted" style="font-size:.72rem;margin-top:6px">Jugado: ${pos.hist.map(h=>
+    `${NOMBRE_ASIENTO["SENO"[h.jugador]]} ${h.paso?"pasa":h.ficha+(h.punta?(h.punta==="I"?" izq":" der"):"")+(h.pensada?" "+h.pensada:"")}`).join(" · ")}</div>`;
+}
+function cabeceraEjercicio(ej,pos){
+  const yo="SENO".indexOf(ej.jugador), s=i=>NOMBRE_SIS[pos.sistemas[i].sistema];
+  return `<div class="center" style="margin-bottom:4px"><b>${htmlSeguro(ej.titulo||"Ejercicio")}</b></div>
+    <div class="probpanel">${diagramaMesa(pos)}</div>${jugadoHTML(ej,pos)}
+    <div class="muted" style="font-size:.72rem;margin-top:4px">Sistema de ${NOMBRE_ASIENTO[ej.jugador]}: ${s(yo)} · de su compañero: ${s((yo+2)%4)} · convenio de salida: ${TXT_SALIDA[pos.convenio]}</div>`;
+}
+function resolverEjercicio(id,filtros){
+  const ej=leerEjercicios().find(e=>e.id===id);
+  if(!ej)return;
+  const pos=posicionEjercicio(ej), mano=manoDeEjercicio(ej);
+  if(!mano){toast("No se conoce la mano de quien resuelve");return;}
+  const posibles=Intentos.jugadasPosibles(mano,pos.ends), ia=Intentos.opcionesIA(ej);
+  const seat="SENO".indexOf(ej.jugador), inicio=Date.now();
+  const marca=pos.ends?pos.sistemas[seat].sistema!=="ninguno":pos.convenio!=="ninguna";
+  let ficha=null, clave=null, pensada=null, pidio=false;
+  const pinta=()=>{
+    const antes=$("#dpanel .ovcard"), alto=antes&&antes.dataset.ej===id?antes.scrollTop:0;
+    const deFicha=posibles.filter(j=>j.ficha===ficha);
+    const reco=ia&&ia.opciones[0];
+    dpanel(`<div class="ovcard alta" data-ej="${id}">
+      <button class="btn ghost sec volverej" id="rsVolver">← Ejercicios</button>
+      ${cabeceraEjercicio(ej,pos)}
+      <div style="font-size:.86rem;margin-top:8px">${enunciadoEjercicio(ej)}</div>
+      <div class="manoresp">${mano.map(k=>{
+        const hay=posibles.some(j=>j.ficha===k);
+        return `<button class="fichaop${ficha===k?" on":""}" data-rf="${k}" aria-label="Ficha ${k}" aria-pressed="${ficha===k}"${hay?"":" disabled"}>${tileK(k,"sm")}</button>`;}).join("")}</div>
+      ${deFicha.length>1?`<div class="muted" style="font-size:.72rem">¿Por qué punta?</div>
+        <div class="btnrow grow">${deFicha.map(j=>`<button class="btn ${clave===j.clave?"gold":"ghost"}" data-rc="${j.clave}">${j.lado==="I"?"Izquierda":"Derecha"} (${j.castiga})</button>`).join("")}</div>`:""}
+      ${marca?`<div class="muted" style="font-size:.72rem;margin-top:8px">¿Con qué pensada?</div>
+        <div class="btnrow grow">${["CPP","SPP"].map(p=>`<button class="btn ${pensada===p?"gold":"ghost"}" data-rp="${p}">${p}</button>`).join("")}</div>`:""}
+      ${pidio&&reco?`<div class="probpanel" id="rsPanelReco" style="margin-top:10px"><div class="muted" style="font-size:.72rem">La IA recomienda, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}:</div>
+        ${opcionHTML(reco,"")}<div class="muted" style="font-size:.68rem">La decisión sigue siendo tuya.</div></div>`:""}
+      <div class="cerrarfijo dos">
+        <button class="btn gold" id="rsOk"${clave&&(pensada||!marca)?"":" disabled"}>Responder</button>
+        <div class="btnrow grow">
+          ${reco&&!pidio?'<button class="btn ghost sec" id="rsReco">Ver recomendación</button>':""}
+          <button class="btn ghost sec" id="rsNose">No sé, muéstrame</button></div></div></div>`);
+    $("#dpanel .ovcard").scrollTop=alto;
+    document.querySelectorAll("#dpanel [data-rf]").forEach(b=>b.onclick=()=>{
+      ficha=b.dataset.rf; const l=posibles.filter(j=>j.ficha===ficha);
+      clave=l.length===1?l[0].clave:null; pinta();
+    });
+    document.querySelectorAll("#dpanel [data-rc]").forEach(b=>b.onclick=()=>{clave=b.dataset.rc;pinta();});
+    document.querySelectorAll("#dpanel [data-rp]").forEach(b=>b.onclick=()=>{pensada=b.dataset.rp;pinta();});
+    const r=$("#rsReco"); if(r)r.onclick=()=>{
+      pidio=true; pinta();
+      const c=$("#dpanel .ovcard"); c.scrollTop+=$("#rsPanelReco").getBoundingClientRect().top-c.getBoundingClientRect().top-12;
+    };
+    $("#rsOk").onclick=()=>responder(clave);
+    $("#rsNose").onclick=()=>responder(null);
+    $("#rsVolver").onclick=()=>panelEjercicios(filtros);
+  };
+  const responder=k=>{
+    const autor=autorLocal();
+    const numero=leerIntentos().filter(i=>i.ejercicio_id===id&&i.autor_id===autor).length+1;
+    const intento=Intentos.crear(ej,{id:idNuevo("i-"),autor_id:autor,fecha:ahoraISO(),numero:numero,
+      clave:k,pensada:pensada,pidio_recomendacion:pidio,recomendada:ia&&ia.recomendada,
+      segundos:Math.round((Date.now()-inicio)/1000)});
+    if(!intento)return;
+    compararEjercicio(ej,intento,ia,guardarIntento(intento),filtros);
+  };
+  pinta();
+}
+function compararEjercicio(ej,intento,ia,guardado,filtros){
+  const pos=posicionEjercicio(ej), mia=intento.clave;
+  const ops=ia?ia.opciones:[], puesto=ops.findIndex(o=>o.clave===mia);
+  const veredicto=!mia?"Dijiste «No sé, muéstrame». Esto es lo que mira la IA."
+    :puesto===0?"Es la que recomienda la IA."
+    :puesto>0?(ops[puesto].puntos===null?"La IA recomienda otra; la tuya también la contempla."
+      :`La IA recomienda otra; la tuya queda ${puesto+1}ª de ${ops.length}.`)
+    :"La IA recomienda otra y no valora la tuya.";
+  // la recomendada, la tuya y las que siguen; el resto, plegado
+  const primeras=ops.filter((o,i)=>i<3||i===puesto), resto=ops.filter((o,i)=>i>=3&&i!==puesto);
+  const rot=o=>[o===ops[0]?"recomendada":"",o.clave===mia?"tu respuesta":""].filter(Boolean).join(" · ");
+  // lo anotado como error o dudoso no se presenta como solucion
+  const vd=((ej.partida.jugadas||[])[ej.n-1]||{}).veredicto;
+  const rotSol=vd==="error"||vd==="dudosa"?`Lo que se jugó (anotado como ${vd})`:"Solución del ejercicio";
+  let vista=null;
+  if("SENO".split("").every(L=>Array.isArray(ej.partida.manos[L]))){
+    try{ const m=aiBestMovesDeep("SENO".split("").map(L=>new Set(pos.manos[L])),pos.ends,"SENO".indexOf(ej.jugador),pos.passes)[0];
+      if(m)vista=m; }catch(e){}
+  }
+  const otros=Intentos.repartoDeOtros(leerIntentos(),ej.id,intento.autor_id);
+  const pc=n=>Math.round(100*n/otros.total)+"%";
+  dpanel(`<div class="ovcard alta">
+    ${cabeceraEjercicio(ej,pos)}
+    <div class="probpanel" style="margin-top:8px">
+      <div class="muted" style="font-size:.72rem">Tu respuesta</div>
+      <div style="font-weight:800">${mia?`${intento.ficha} ${intento.lado?NOMBRE_LADO[intento.lado]:"de salida"}${intento.pensada?", "+intento.pensada:""}`:"No sé, muéstrame"}</div>
+      <div style="font-size:.78rem;margin-top:2px">${veredicto}</div>
+      ${intento.pidio_recomendacion?`<div class="muted" style="font-size:.7rem">Viste la recomendación antes de responder.</div>`:""}
+    </div>
+    ${ops.length?`<div class="probpanel" style="margin-top:8px">
+      <div class="muted" style="font-size:.72rem">Opciones de la IA, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}</div>
+      ${primeras.map(o=>opcionHTML(o,rot(o))).join("")}
+      ${ia.desempate?`<div class="razon">${htmlSeguro(ia.desempate)}</div>`:""}
+      ${resto.length?`<details><summary>Ver ${resto.length} más</summary>${resto.map(o=>opcionHTML(o,"")).join("")}</details>`:""}
+      ${ops[0].puntos===null?"":`<div class="muted" style="font-size:.68rem;margin-top:4px">El número es el peso que suma la app, no del Taller.</div>`}
+      ${pos.ends&&pos.sistemas["SENO".indexOf(ej.jugador)].sistema==="combinado"?`<div class="muted" style="font-size:.68rem;margin-top:4px">${NOTA_COMBINADO}</div>`:""}
+      ${ia.aviso?`<div class="muted" style="font-size:.68rem;margin-top:4px">⚠ ${ia.aviso}</div>`:""}
+    </div>`:""}
+    <div class="probpanel" style="margin-top:8px">
+      <div class="muted" style="font-size:.72rem">${rotSol}</div>
+      <div style="font-weight:800">${solucionTextoEjercicio(ej)}</div>
+      ${ej.explicacion?`<div class="muted" style="font-size:.72rem;margin-top:4px">${htmlSeguro(ej.explicacion)}</div>`:""}
+    </div>
+    ${vista?`<div class="probpanel" style="margin-top:8px">
+      <div class="muted" style="font-size:.72rem">Viendo las cuatro manos, la IA jugaría</div>
+      <div><b>${vista.k}</b> ${NOMBRE_LADO[vista.side]||"de salida"}</div>
+      <div class="muted" style="font-size:.68rem">En la mesa nadie tiene esa información: es solo contraste.</div></div>`:""}
+    ${otros?`<div class="probpanel" style="margin-top:8px">
+      <div class="muted" style="font-size:.72rem">Cómo lo resolvieron otros (${otros.total})</div>
+      ${otros.jugadas.map(j=>{const c=j.clave.split(":")[1];
+        return `<div class="row"><span>${j.ficha}${c==="salida"?"":` al ${c}`}${j.clave===mia?' <span class="rotulo">tu respuesta</span>':""}</span><span>${j.n} · ${pc(j.n)}</span></div>`;}).join("")}
+      ${otros.no_se?`<div class="row"><span>No sé, muéstrame</span><span>${otros.no_se} · ${pc(otros.no_se)}</span></div>`:""}</div>`:""}
+    <div class="muted" style="font-size:.7rem;margin-top:8px">«Son principios. No son dogmas. No son leyes.» (Taller, Teoría, lámina 10)${guardado?" Tu respuesta queda guardada en este dispositivo.":""}</div>
+    <div class="btnrow grow cerrarfijo dos" style="margin-top:8px">
+      <button class="btn ghost" id="cmpOtra">Otra vez</button>
+      <button class="btn gold" id="cmpVolver">← Ejercicios</button></div></div>`);
+  $("#dpanel .ovcard").scrollTop=0;
+  $("#cmpOtra").onclick=()=>resolverEjercicio(ej.id,filtros);
+  $("#cmpVolver").onclick=()=>panelEjercicios(filtros);
 }
 function clasificarEjercicio(id, filtros){
   const l=leerEjercicios(), ej=l.find(e=>e.id===id);
