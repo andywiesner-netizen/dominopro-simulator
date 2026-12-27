@@ -101,8 +101,9 @@ const salida = [{ jugador: 0, ficha: "5-5", castiga: null, genera: [5], pensada:
 const porFuerza = leerPensadas(salida, { 0: { sistema: "clasico", salida: "fuerza" } });
 const porCalidad = leerPensadas(salida, { 0: { sistema: "clasico", salida: "calidad" } });
 
-marca(porFuerza.por[0].noTiene.has(5) && porFuerza.por[0].juego === null,
-  'por fuerza: "no le quedan mas quintos", nada sobre su juego',
+marca(porFuerza.por[0].noTiene.size === 0 && porFuerza.por[0].juego === null &&
+      porFuerza.notas[0].dice === "salio sin pensada previa",
+  'por fuerza: "salio sin pensada previa", sin decir que no le queden mas quintos',
   "noTiene=" + [...porFuerza.por[0].noTiene] + " juego=" + porFuerza.por[0].juego);
 marca(porCalidad.por[0].juego === "bueno" && porCalidad.por[0].noTiene.size === 0,
   'por calidad: "buen juego", nada sobre el palo',
