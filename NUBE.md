@@ -1,14 +1,19 @@
 # Guardar en la nube: propuesta
 
-Propuesta, sin aprobar y sin construir. Hoy todo se guarda en el dispositivo.
+Decidido por Andy (28 de diciembre de 2026): **primero se termina el simulador**,
+suelto, y después se une a DominoPro. No hay nada construido. Hoy todo se guarda
+en el dispositivo, con copia de seguridad en un archivo (`copia.js`).
 
 ## Idea
 
 - La app sigue funcionando sin cuenta y sin conexión. Leer nunca pide registro.
 - Con cuenta, lo tuyo se copia a la nube y aparece en tus otros dispositivos.
 - El dispositivo conserva su copia; al volver la conexión se envía lo pendiente.
-- Las cuentas del simulador son independientes de DominoPro. Se podrán unir por
-  el correo, cuando esté comprobado y la persona lo pida.
+- Cada app puede tener su dominio y abrirse desde otra, si la persona está
+  autorizada. Quien no esté activo en DominoPro no sale en su búsqueda.
+- Más adelante, suscripción a una, dos o las tres apps, según el paquete.
+- Mientras tanto, el simulador no tendrá cuentas propias: serían dos listas de
+  las mismas personas que habría que unir.
 
 ## Qué se guarda
 
@@ -31,17 +36,14 @@ veces lo mismo actualiza y no duplica (`migrar`, en `nube.js`).
 - El correo no se muestra a nadie; se ve un nombre elegido.
 - Cada persona puede descargar y borrar todo lo suyo.
 
-## Dónde
+## Al unirlo (propuesta, sin aprobar)
 
-- **A. Servicio propio del simulador** (recomendada): una base de datos aparte,
-  con sus cuentas. No toca DominoPro y se puede cambiar después.
-- **B. El servidor de DominoPro**: las cuentas serían las mismas desde el primer
-  día, pero hay que modificarlo, y quien se registre para aprender aparecería
-  en la búsqueda de jugadores.
+La misma tecnología que DominoPro, Python y Postgres, que es también la del
+dominó en línea. Hay que ver la lista exacta de cambios antes de tocar nada.
 
-## Pasos
-
-1. Cuentas, y tus partidas, ejercicios e intentos en todos tus dispositivos.
-2. Publicar ejercicios y ver cómo los resolvieron otros.
-3. Comentarios.
-4. Unir la cuenta con DominoPro.
+1. Una cuenta común, con un estado por app: activo o no. «Activo» y «pagó» van
+   aparte: a algunos jugadores los inscribe un organizador.
+2. Guardar partidas, ejercicios e intentos en esa cuenta, y subir lo que haya en
+   cada dispositivo.
+3. Publicar ejercicios y ver cómo los resolvieron otros. Comentarios.
+4. Pasar de una app a otra sin volver a entrar.

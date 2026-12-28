@@ -34,6 +34,7 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 | Suite | Qué cubre |
 |---|---|
 | `analisis.test.js` | qué se deduce de lo jugado, los pases y las pensadas, contra las manos reales |
+| `copia.test.js` | la copia de seguridad: ida y vuelta, sin duplicar ni pisar |
 | `taller.test.js` | los ejemplos del Taller que trae la app |
 | `clasificacion.test.js` | ejes, temas y filtros de la clasificación |
 | `combinado.test.js` | lectura del sistema combinado |
@@ -79,7 +80,9 @@ paneles. Los paneles se cierran con ESC y se arrastran por el título.
   estrella ★ de la IA que ve las cuatro manos, simulaciones y asistente en vivo.
 - **Partidas**: guardar la partida o solo la jugada como ejercicio, y la
   biblioteca. Jugar desde una jugada anterior sigue por otro camino; si la
-  partida estaba guardada, no cambia.
+  partida estaba guardada, no cambia. «Copia de seguridad» guarda en un archivo
+  las partidas, los ejercicios propios y las respuestas; abrirla en otro
+  dispositivo suma, sin borrar nada. Los ajustes de «Mesa» no van en ella.
 
 Los otros tres jugadores mueven con el sugeridor, solo con lo que cada uno sabe.
 
@@ -111,6 +114,7 @@ respuestas de otras personas; hoy, sin nube, no las hay.
 - `tablero.js` — la mano en la mesa como partida más cursor, el ritmo y la colocación de la cadena; sin pantalla.
 - `analisis.js` — lo que se puede deducir desde un asiento y los repartos posibles; sin pantalla. `panel-analisis.js` lo muestra.
 - `taller.js` — los ejemplos de la presentación de Práctica, como ejercicios.
+- `copia.js` — la copia de seguridad en un archivo.
 - `ui.js` — paneles, biblioteca, ejercicios y asistente en vivo.
 - `reparto.js` — reparto a mano sobre la mesa.
 - `mesa.js` — la mesa y su barra: jugar, navegar, reproducir y resolver ejercicios. Se carga el último y arranca la app.

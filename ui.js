@@ -928,7 +928,7 @@ function conectaGuardar(){
 const conClas=()=>leerBiblioteca().map(e=>Object.assign({},e,{clasificacion:e.clasificacion||(e.partida&&e.partida.clasificacion)||null}));
 function htmlPartidas(filtros){
   const todas=conClas(),lista=filtrar(todas,filtros);
-  return `<div class="btnrow"><button class="btn" id="pPegar">Pegar una partida</button></div>
+  return `<div class="btnrow"><button class="btn" id="pPegar">Pegar una partida</button><button class="btn" id="pCopia">Copia de seguridad</button></div>
     ${todas.length?barraFiltros(todas,filtros):"<p>Todavía no hay partidas guardadas.</p>"}
     ${lista.slice().reverse().map(e=>{const r=resumenClasificacion(e.clasificacion);
       const mas=[(e.etiquetas||[]).join(", "),r.ejes,r.temas].filter(Boolean).join(" · ");
@@ -942,7 +942,7 @@ function htmlPartidas(filtros){
 function conectaPartidas(filtros){
   const otra=()=>panelPartidas("partidas",filtros);
   const cada=(attr,f)=>document.querySelectorAll(`#dpanel [data-${attr}]`).forEach(b=>b.onclick=()=>{const e=enBiblioteca(b.dataset[attr]);if(e)f(e);});
-  $("#pPegar").onclick=panelPegar;
+  $("#pPegar").onclick=panelPegar;$("#pCopia").onclick=panelCopia;
   conectarFiltros(conClas(),filtros,f=>panelPartidas("partidas",f));
   cada("abrir",e=>abrirPartida(Object.assign({id:e.id},e.partida)));
   cada("dup",e=>{
@@ -956,6 +956,47 @@ function conectaPartidas(filtros){
     toast("Borrada: "+(e.titulo||"partida"),[["Deshacer",()=>{guardarBiblioteca(leerBiblioteca().concat([e]));if($("#gameSaves"))otra();}]]);
   });
   pintaPosiciones();
+}
+
+/* ---- copia de seguridad: un archivo con todo lo guardado (copia.js) ---- */
+const loMio=()=>({autor:autorLocal(),partidas:leerBiblioteca(),ejercicios:leerEjercicios(),intentos:leerIntentos()});
+const cuentaDe=(n,uno,varios)=>n+" "+(n===1?uno:varios);
+const cuentaCopia=c=>[cuentaDe(c.partidas,"partida","partidas"),cuentaDe(c.ejercicios,"ejercicio","ejercicios"),cuentaDe(c.intentos,"respuesta","respuestas")].join(", ");
+function panelCopia(){
+  const m=loMio();
+  dpanel("Copia de seguridad",`<p>Lo que guardas está solo en este dispositivo. Con una copia no lo pierdes y puedes llevarlo a otro.</p>
+    <div class="item"><div>Guardar una copia<small>${cuentaCopia({partidas:m.partidas.length,ejercicios:m.ejercicios.length,intentos:m.intentos.length})}</small></div><button class="btn gold" id="cpGuardar">Guardar</button></div>
+    <div class="item"><div>Abrir una copia<small>Se suma a lo que ya tienes. No borra nada.</small></div><button class="btn" id="cpAbrir">Abrir</button></div>
+    <input type="file" id="cpArchivo" accept=".json,application/json" hidden><div id="cpErr" role="alert"></div>
+    <div class="btnrow"><button class="btn" id="txVolver">Volver</button></div>`);
+  $("#txVolver").onclick=()=>panelPartidas("partidas");
+  $("#cpGuardar").onclick=guardarCopia;
+  $("#cpAbrir").onclick=()=>$("#cpArchivo").click();
+  $("#cpArchivo").onchange=e=>{const f=e.target.files[0];e.target.value="";
+    if(f)f.text().then(abrirCopia,()=>{$("#cpErr").textContent="No se pudo leer el archivo.";});};
+}
+/* En el telefono, el menu de compartir (Archivos, correo...): una app instalada
+   en iPhone no siempre descarga. Donde no lo haya, descarga normal. */
+function guardarCopia(){
+  const nombre="domino-copia-"+ahoraISO().slice(0,10)+".json";
+  const f=new File([Copia.crear(Object.assign({fecha:ahoraISO()},loMio()))],nombre,{type:"application/json"});
+  const baja=()=>{const a=document.createElement("a"),u=URL.createObjectURL(f);a.href=u;a.download=nombre;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast("Copia descargada: "+nombre);};
+  let comparte=false;
+  try{comparte=matchMedia("(pointer:coarse)").matches&&!!navigator.canShare&&navigator.canShare({files:[f]});}catch(e){}
+  if(comparte)navigator.share({files:[f]}).catch(e=>{if(e.name!=="AbortError")baja();});
+  else baja();
+}
+function abrirCopia(txt){
+  const l=Copia.leer(txt);
+  if(l.error){const c=$("#cpErr");if(c)c.textContent=l.error;return;}
+  const antes=loMio(),r=Copia.juntar(antes,l.copia);
+  const escribe=x=>guardarBiblioteca(x.partidas)&&guardarEjercicios(x.ejercicios)&&guardarIntentos(x.intentos);
+  if(!escribe(r)){escribe(antes);toast("No cabe en este dispositivo. No se cambió nada");return;}
+  const n=r.nuevos.partidas+r.nuevos.ejercicios+r.nuevos.intentos;
+  panelPartidas("partidas");
+  toast((n?"Se agregó: "+cuentaCopia(r.nuevos):"Ya tenías todo lo de esa copia")+(l.malos?`. ${l.malos} con errores, fuera`:""),
+    n?[["Deshacer",()=>{escribe(antes);if($("#gameSaves"))panelPartidas("partidas");}]]:undefined);
 }
 
 /* ---- datos de la partida abierta: titulo y etiquetas ---- */
@@ -1514,7 +1555,9 @@ function autorLocal(){
   return a;
 }
 function guardarIntento(i){
-  const l=leerIntentos(); l.push(i);
+  return guardarIntentos(leerIntentos().concat([i]));
+}
+function guardarIntentos(l){
   try{ localStorage.setItem(CLAVE_INTENTOS,JSON.stringify(l)); return true; }
   catch(e){ toast("No se pudo guardar: memoria llena"); return false; }
 }
