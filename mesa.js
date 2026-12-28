@@ -189,7 +189,7 @@ function barra(s){
   const accion=pos.fin?boton("otra","Otra mano",true,true):mio&&!legales.length&&n===t?boton("pasa","Paso",true,true)
     :pausa&&(robot||n<t)&&!mio&&!esp&&!rep?boton("sigue","Seguir",true,true):boton("sugerir","Sugerir",mio&&!!legales.length);
   ponBarra(grupo(ico('data-ir="0"',"Al inicio",n,ICO.ini)+ico(`data-ir="${n-1}"`,"Atrás",n,ICO.atras)+
-      `<button data-b="historial" class="cuenta" title="Historial" aria-label="Jugada ${n} de ${t}. Ver el historial">${n} de ${t}</button>`+
+      `<button data-b="historial" class="cuenta" title="Historial" aria-label="Jugada ${n} de ${t}. Ver el historial"><span>${n}<span class="de"> de </span>${t}</span></button>`+
       ico(`data-ir="${n+1}"`,"Adelante",n<t||robot,ICO.sig)+ico('data-b="reproduce"',rep?"Parar":"Reproducir la mano",n<t,rep?ICO.parar:ICO.rep)+
       ico(`data-ir="${t}"`,"Al final",n<t,ICO.fin),'id="nav"')+
     pensadas(["auto","SPP","CPP","larga"])+

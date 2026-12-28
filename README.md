@@ -66,7 +66,8 @@ paneles. Los paneles se cierran con ESC y se arrastran por el título.
 - **Análisis**: se queda abierto mientras juegas o te mueves por la mano. «Qué se
   sabe» separa lo seguro (fichas y pases), lo probable y lo que dicen las
   pensadas; «Qué jugar» compara tus jugadas en repartos posibles, sin ver las
-  manos. No cambia el sugeridor ni cómo juegan los otros tres.
+  manos. También dice quién está encabezado (tiene la séptima ficha de un
+  palo que está en una punta) y qué cuenta su pensada. No cambia el sugeridor ni cómo juegan los otros tres.
 - La pensada puede ser SPP, CPP o **Larga**. La larga se guarda como una CPP con
   `larga: true` («CPP larga» en texto): los sistemas la leen como CPP y el
   análisis añade lo que dice de más.

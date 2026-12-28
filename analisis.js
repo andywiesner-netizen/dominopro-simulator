@@ -140,6 +140,50 @@ const Analisis = (function () {
     });
     return e;
   }
+  /* ENCABEZADO (Andy): tener la septima ficha de un palo que esta en una punta.
+     Vale tambien con el doble y la ultima, y si el doble sigue fuera: entonces,
+     al jugar la ultima, se puede ahorcar el doble.
+     Devuelve la ficha que encabeza y el doble si aun no se ha jugado. */
+  function cabezaDe(sec, v) {
+    const d = v + "-" + v, fuera = TODAS.filter(k => lleva(k, v) && !sec.some(x => x.ficha === k));
+    const otras = fuera.filter(k => k !== d);
+    if (otras.length > 1 || !fuera.length) return null;
+    return { v: v, ficha: otras[0] || d, doble: otras.length && fuera.indexOf(d) >= 0 ? d : null };
+  }
+  const quienes = (s, k) => s.jugadores.filter(x => x.prob[k] > 0).map(x => ({ jugador: x.jugador, p: x.prob[k] }));
+  function encabezados(estado, s) {
+    if (!estado.ends) return [];
+    return estado.ends.filter((v, i, a) => a.indexOf(v) === i).map(v => {
+      const c = cabezaDe(estado.secuencia, v);
+      if (!c) return null;
+      const mio = k => estado.miMano.indexOf(k) >= 0;
+      return Object.assign(c, { mio: mio(c.ficha), pueden: quienes(s, c.ficha),
+        dobleMio: !!c.doble && mio(c.doble), dobleEn: c.doble ? quienes(s, c.doble) : [],
+        otra: estado.ends[0] === v ? estado.ends[1] : estado.ends[0] });
+    }).filter(Boolean);
+  }
+  /* Lo que dice la pensada de quien estaba encabezado (Andy):
+       larga y juega por el otro lado -> no le interesa jugar la cabeza;
+       se va de la cabeza con CPP     -> probablemente no tiene del otro lado, y no le gusta la que da;
+       se va de la cabeza con SPP     -> no tiene del otro lado, y le gusta la que da. */
+  function lecturaCabeza(estado, s, x, i) {
+    const e = puntasAntes(estado.secuencia, i), antes = estado.secuencia.slice(0, i), luego = estado.secuencia.slice(i + 1);
+    const v = x.castiga, otra = e[0] === v ? e[1] : e[0], t = num(x.ficha), q = x.jugador;
+    if (otra === v) return null;
+    if (x.larga) {
+      const c = cabezaDe(antes, otra);
+      if (!c || x.ficha === c.ficha) return null;
+      const y = luego.find(z => z.ficha === c.ficha), p = y ? +(y.jugador === q) : de(s, q).prob[c.ficha] || 0;
+      return p ? { tipo: "larga", v: otra, ficha: c.ficha, p: p } : null;
+    }
+    const c = cabezaDe(antes, v), da = t[0] === v ? t[1] : t[0];
+    if (!x.pensada || !c || c.ficha !== x.ficha || da === v || da === otra) return null;
+    const tenia = luego.some(z => z.jugador === q && lleva(z.ficha, otra)) || de(s, q).numeros[otra].min > 0;
+    const y = c.doble && luego.find(z => z.ficha === c.doble);
+    const suyo = !c.doble ? null : y ? +(y.jugador === q) : de(s, q).prob[c.doble] || 0;
+    return { tipo: x.pensada === "SPP" ? "spp" : "corta", v: v, otra: otra, da: da, ficha: x.ficha,
+             cuadra: !tenia, ahorca: c.doble && suyo < 1 ? c.doble : null, ahorcaSeguro: suyo === 0 };
+  }
   /* Las lecturas de los demas, cada una con lo que implicaria AHORA: entre
      cuantas y cuantas fichas de ese numero le quedan, y si eso cabe en lo que
      ya se sabe seguro. */
@@ -153,13 +197,9 @@ const Analisis = (function () {
       const i = marcadas[n.jugador + n.ficha], x = estado.secuencia[i], t = num(n.ficha);
       const r = { jugador: n.jugador, ficha: n.ficha, pensada: n.pensada, esSalida: n.esSalida, dice: n.dice, opciones: [] };
       if (n.esSalida) return r;
-      /* La pensada larga dice algo mas (Andy): si estaba encabezado por la otra
-         punta, no le interesa jugarla. Solo cabe si las puntas eran distintas. */
-      if (x.larga) {
-        const e = puntasAntes(estado.secuencia, i), otra = e[0] === x.castiga ? e[1] : e[0];
-        r.larga = true;
-        if (otra !== x.castiga) r.otraPunta = otra;
-      }
+      if (x.larga) r.larga = true;
+      const cab = lecturaCabeza(estado, s, x, i);
+      if (cab) r.cabeza = cab;
       const doble = t[0] === t[1], antes = estado.secuencia.slice(0, i).map(y => y.ficha);
       const suyas = v => estado.secuencia.slice(i + 1).filter(y => y.jugador === n.jugador && lleva(y.ficha, v));
       const ops = n.opciones || [{ sistema: doble ? null : n.sistema, numero: n.numero, peso: 1, dice: n.dice }];
@@ -270,7 +310,7 @@ const Analisis = (function () {
     return sale;
   }
 
-  const api = { saber, de, probPasa, trasJugar, lecturas, dobles, reventadas, repartos, TODAS, lleva };
+  const api = { saber, de, probPasa, trasJugar, lecturas, dobles, reventadas, encabezados, repartos, TODAS, lleva };
   if (nodo) module.exports = api;
   return api;
 })();

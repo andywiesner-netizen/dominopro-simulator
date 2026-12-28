@@ -67,17 +67,46 @@ console.log("La pensada larga");
   const h = [j(1, "3-3", null, "SPP"), j(2, "3-6", "D", "CPP"), j(3, "2-3", "I", "SPP"), pasa(0), j(1, "2-6", "I", "SPP"), j(2, "4-6", "D", "CPP")];
   const con = larga => { const x = h.map(y => Object.assign({}, y)); x[5].larga = larga; x[1].larga = larga;
     return mesa(["0-0", "0-1", "1-3", "3-4", "0-5", "4-5", "1-1"], x, 1, comb); };
-  const e = con(true), sin = con(false), quita = l => l.map(x => { const y = Object.assign({}, x); delete y.larga; delete y.otraPunta; return y; });
+  const e = con(true), sin = con(false), quita = l => l.map(x => { const y = Object.assign({}, x); delete y.larga; delete y.cabeza; return y; });
   const l = A.lecturas(e, A.saber(e));
-  t("con las dos puntas iguales no hay otra que contar", l.every(x => x.otraPunta === undefined));
   eq("sigue siendo una CPP para todo lo demas", quita(l), A.lecturas(sin, A.saber(sin)));
-  const g = mesa(["0-0", "0-1", "1-3", "3-4", "0-5", "4-5", "1-1"], [j(1, "3-6", null, "SPP"), Object.assign(j(2, "2-3", "I", "CPP"), { larga: true })], 1, comb);
-  eq("dice que punta dejo sin jugar", A.lecturas(g, A.saber(g))[1].otraPunta, 6);
   const t1 = T.tempo({ pensada: "SPP" }, true), t2 = T.tempo({ pensada: "CPP" }, true), t3 = T.tempo({ pensada: "CPP", larga: true }, true);
   t("al jugar tarda mas que la CPP, y esta mas que la SPP", t1 < t2 && t2 < t3);
   const p = P.desdeEstado({ hand: new Set(["0-0"]), hist: [Object.assign(j(0, "6-6", null, "CPP"), { larga: true })] }, { salidor: 0, modo: "vivo", id: "x" });
   const v = P.desdeTexto(P.aTexto(p));
   eq("se guarda y se recupera en texto", [v.jugadas[0].pensada, v.jugadas[0].larga], ["CPP", true]);
+}
+console.log("Encabezado, como lo define Andy: la septima del palo");
+{
+  const c = (jug, k, l, m, larga) => Object.assign(j(jug, k, l, m || "SPP"), { larga: larga });
+  const mano = ["1-2", "3-6", "0-0", "1-1", "2-2", "6-6", "4-4"];
+  // el 5-5 ya jugado: solo falta el 4-5
+  const con = [c(1, "5-5"), c(2, "0-5", "D"), c(3, "1-5", "I"), c(0, "1-2", "I"), c(1, "2-5", "I"), c(2, "3-5", "I"), c(3, "3-3", "I"), c(0, "3-6", "I"), c(1, "5-6", "I")];
+  // el 5-5 sin jugar
+  const sin = [c(1, "0-5"), c(2, "1-5", "D"), c(3, "1-1", "D"), c(0, "1-2", "D"), c(1, "2-5", "D"), c(2, "3-5", "D"), c(3, "3-3", "D"), c(0, "3-6", "D"), c(1, "5-6", "D")];
+  const ver = (m, h) => { const e = mesa(m, h, 1, comb), s = A.saber(e); return { e: e, s: s, c: A.encabezados(e, s), l: A.lecturas(e, s) }; };
+  const resumen = x => x.c.map(y => [y.v, y.ficha, y.mio, y.doble, y.dobleMio]);
+  const con45 = ["1-2", "3-6", "0-0", "4-5", "2-2", "6-6", "4-4"], con55 = ["1-2", "3-6", "0-0", "4-5", "5-5", "6-6", "4-4"];
+  eq("doble jugado y tengo la ultima", resumen(ver(con45, con)), [[5, "4-5", true, null, false]]);
+  eq("tengo el doble y la ultima", resumen(ver(con55, sin)), [[5, "4-5", true, "5-5", true]]);
+  eq("tengo la ultima y el doble esta fuera: se puede ahorcar", resumen(ver(con45, sin)), [[5, "4-5", true, "5-5", false]]);
+  eq("si no la tengo, digo quien puede", ver(mano, con).c[0].pueden.map(x => x.jugador), [1, 2, 3]);
+  eq("con dos por jugar nadie esta encabezado", ver(mano, con.slice(0, 5)).c.length, 0);
+  const tras = (h, x) => ver(h === sin ? ["1-2", "3-6", "0-0", "0-3", "2-2", "6-6", "4-4"] : mano, h.concat([x])).l.pop().cabeza;
+  const spp = tras(con, c(2, "4-5", "I"));
+  eq("se va SPP: no tenia del otro lado y le gusta la que da", [spp.tipo, spp.otra, spp.da, spp.cuadra, spp.ahorca], ["spp", 0, 4, true, null]);
+  eq("se va con pensada corta", tras(con, c(2, "4-5", "I", "CPP")).tipo, "corta");
+  const larga = tras(con, c(2, "0-6", "D", "CPP", true));
+  eq("piensa largo y juega por el otro lado", [larga.tipo, larga.v, larga.ficha, larga.p > 0 && larga.p < 1], ["larga", 5, "4-5", true]);
+  eq("si la cabeza la tengo yo, su larga no habla de eso", ver(con45, con.concat([c(2, "0-6", "D", "CPP", true)])).l.pop().cabeza, undefined);
+  const ah = tras(sin, c(2, "4-5", "D"));
+  eq("con el doble fuera, puede haberlo ahorcado", [ah.ahorca, ah.ahorcaSeguro], ["5-5", false]);
+  const mio = ver(["1-2", "3-6", "0-0", "5-5", "2-2", "6-6", "4-4"], sin.concat([c(2, "4-5", "D")]));
+  eq("y si el doble es mio, seguro que me lo ahorco", [mio.l.pop().cabeza.ahorcaSeguro, A.dobles(mio.e, mio.s, []).find(x => x.ficha === "5-5").muerto], [true, true]);
+  const luego = ver(mano, con.concat([c(2, "4-5", "I"), c(3, "2-4", "I"), c(0, "2-2", "I"), c(1, "0-2", "D"), c(2, "2-6", "D")])).l;
+  eq("jugar despues otra cosa no lo desmiente", luego.find(x => x.ficha === "4-5").cabeza.cuadra, true);
+  const des = ver(mano, con.concat([c(2, "4-5", "I"), c(3, "2-4", "I"), c(0, "2-2", "I"), c(1, "1-2", "I")].slice(0, 3)).concat([pasa(1), c(2, "0-6", "D")])).l;
+  eq("pero jugar luego del otro lado si", des.find(x => x.ficha === "4-5").cabeza.cuadra, false);
 }
 console.log("Tras jugar");
 {

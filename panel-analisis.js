@@ -55,6 +55,7 @@ function htmlSabe(e,s){
     <h3>Seguro</h3>${seguro.join("")||"<p>Nadie ha pasado: todavía no se descarta nada.</p>"}
     ${Analisis.reventadas(e,s).map(r=>`<h3>Reventadas de ${ROLE[r.jugador]}</h3><p>Solo ${ROLE[r.jugador]} puede jugar el ${r.punta}. ${r.genera.length===1?"Generaría":`Tiene ${r.genera.length} formas y puede generar`}:</p>${r.genera.map(g=>
         `<div class="item">${tileK(g.ficha,"sm")}<div>${g.v===r.punta?`El doble: deja el ${g.v}`:`Genera el <b>${g.v}</b>`}<small>${g.v===r.punta?"":g.mias.length?`${e.yo?"Tiene":"Tienes"} ${g.mias.length} ${palo(g.v,g.mias.length)}: ${g.mias.join(", ")}`:`${e.yo?"No tiene":"No tienes"} ${NOMBRE_PALO[g.v]}`}</small></div></div>`).join("")}`).join("")}
+    ${(c=>c.length?`<h3>Encabezado</h3>${c.map(x=>htmlEncabezado(x,e)).join("")}`:"")(Analisis.encabezados(e,s))}
     ${puntas.length?`<h3>En las puntas</h3>${puntas.map(deNumero).join("")}
       <details><summary>Los demás números</summary>${[0,1,2,3,4,5,6].filter(v=>!puntas.includes(v)).map(deNumero).join("")}</details>`:""}
     ${L.length?`<h3>Lo que dicen las pensadas</h3><p class="muted">Vale si quien jugó informa así. No es seguro.</p>${L.slice().reverse().map(htmlLectura).join("")}`:""}
@@ -71,7 +72,34 @@ function htmlLectura(l){
   return `<div class="item"><div>${cab}${l.opciones.map(o=>{
     const q=cuantasQuedan(o),como=o.sistema?`Si habla en ${NOMBRE_SIS[o.sistema]}${o.peso<1?` (${pct(o.peso)})`:""}: `:"";
     return `<small${o.cuadra?"":' class="tachada"'}>${como}${o.dice}${q?`; ahora ${q}`:""}.${o.cuadra?"":" No cuadra con lo que se sabe seguro."}</small>`;
-  }).join("")}${l.otraPunta!==undefined?`<small>Pensó largo y dejó el ${l.otraPunta}: si está encabezado por ahí, no le interesa jugarlo por alguna razón, quizá por no dar la piedra del oponente.</small>`:""}</div></div>`;
+  }).join("")}${l.cabeza?htmlCabeza(l.cabeza):""}</div></div>`;
+}
+function htmlCabeza(c){
+  if(c.tipo==="larga")return `<small>${c.p===1?`Estaba encabezado por el ${c.v}, con ${c.ficha},`:`Si estaba encabezado por el ${c.v}, con ${c.ficha} (${pct(c.p)}),`} pensó largo y jugó por el otro lado: no le interesa jugar la cabeza por alguna razón, quizá por no dar la piedra del oponente.</small>`;
+  return `<small${c.cuadra?"":' class="tachada"'}>Estaba encabezado por el ${c.v} y se fue de la cabeza ${c.tipo==="spp"
+    ?`SPP: no tenía ${NOMBRE_PALO[c.otra]} para el otro lado y le gusta el ${c.da} que da`
+    :`con pensada corta: probablemente no tenía ${NOMBRE_PALO[c.otra]} para el otro lado, y no le gusta el ${c.da} que da`}.${c.cuadra?"":" No cuadra con lo que se sabe seguro."}</small>${
+    c.ahorca?`<small>${c.ahorcaSeguro?`Ahorcó el ${c.ahorca}.`:`Si no tenía el ${c.ahorca}, lo ahorcó.`}</small>`:""}`;
+}
+/* quien esta encabezado ahora, y con que */
+const listaP=a=>lista(a.map(x=>x.p===1?ROLE[x.jugador]:`${ROLE[x.jugador]} (${pct(x.p)})`));
+function htmlEncabezado(c,e){
+  const de=c.mio?e.yo||null:c.pueden.length===1?c.pueden[0].jugador:null;
+  const quien=c.mio&&!e.yo?`Estás encabezado por el <b>${c.v}</b>`:de!==null?`${ROLE[de]} está encabezado por el <b>${c.v}</b>`:`Quien tenga esta ficha está encabezado por el <b>${c.v}</b>: ${listaP(c.pueden)}`;
+  const doble=c.ficha===c.v+"-"+c.v?"":!c.doble?`El ${c.v}-${c.v} ya se jugó.`
+    :c.dobleMio?(c.mio?`También ${e.yo?"tiene":"tienes"} el ${c.doble}.`:`${e.yo?"Tiene":"Tienes"} el ${c.doble}: te lo pueden ahorcar.`)
+    :`El ${c.doble} está fuera y se puede ahorcar. Lo tiene ${c.dobleEn.length>1?"uno de estos: ":""}${listaP(c.dobleEn)}.`;
+  return `<div class="item">${tileK(c.ficha,"sm")}<div>${quien}<small>${doble}</small></div></div>`;
+}
+/* antes de jugar: lo que oiria tu compañero segun la pensada */
+function htmlDirias(e,s,legales){
+  return Analisis.encabezados(e,s).filter(c=>c.mio&&c.otra!==c.v&&e.ends).map(c=>{
+    const t=c.ficha.split("-").map(Number),da=t[0]===c.v?t[1]:t[0],hay=legales.some(x=>x.ficha!==c.ficha&&x.ficha.split("-").includes(String(c.otra)));
+    if(da===c.v)return "";
+    return `<h3>Qué diría tu pensada</h3><p>${e.yo?"Está":"Estás"} encabezado por el <b>${c.v}</b> con ${c.ficha}.${c.doble&&!c.dobleMio?` Si la ${e.yo?"juega, ahorca":"juegas, ahorcas"} el ${c.doble}.`:""}</p>
+      ${da===c.otra?"":`<p><b>${c.ficha} SPP</b>: no hay ${NOMBRE_PALO[c.otra]} para el otro lado y gusta el ${da}.</p><p><b>${c.ficha} CPP</b>: probablemente no hay ${NOMBRE_PALO[c.otra]}, y el ${da} no gusta.</p>`}
+      ${hay?`<p><b>Por el ${c.otra} con pensada larga</b>: no interesa jugar la cabeza por alguna razón, quizá por no dar la piedra del oponente.</p>`:""}`;
+  }).join("");
 }
 function htmlDoble(d,e){
   const n=NOMBRE_PALO[d.v],comp=ROLE[(e.yo+2)%4];
@@ -88,7 +116,7 @@ function htmlJugar(e,s){
   if(v.pos.fin)return "<p>La mano ya terminó.</p>";
   if(v.pos.current!==e.yo)return `<p>Le toca a <b>${ROLE[v.pos.current]}</b>. ${e.ends?`Pasa ${pct(Analisis.probPasa(s,v.pos.current,e.ends))} de las veces, por lo que se sabe.`:""}</p>`;
   if(!v.legales.length)return `<p>No hay ficha para el ${lista([...new Set(e.ends)])}: toca pasar.</p>`;
-  return `<p id="anCuenta">Probando repartos posibles…</p><div id="anLista"></div>`;
+  return `<p id="anCuenta">Probando repartos posibles…</p><div id="anLista"></div>${htmlDirias(e,s,v.legales)}`;
 }
 /* Cada jugada se prueba en los MISMOS repartos imaginados, para compararlas
    de igual a igual. Va por tandas para no parar la pantalla. */
@@ -137,7 +165,7 @@ function muestra(e,s,op,n,total){
     const dice=(x,quien)=>x.p===1?`${quien} pasa seguro`:x.p===0?`${quien} contesta seguro`:`${quien} pasa ${pct(x.p)} de las veces`;
     return `<div class="item">${tileK(o.x.ficha,"sm")}<div>${o.x.lado?conMayuscula(lado(o.x).trim()):"De salida"}
       <small>Deja ${q.ends[0]} y ${q.ends[1]}. ${dice(sig,ROLE[sig.jugador])}; ${dice(cp,ROLE[cp.jugador])}.</small></div>
-      <b class="gana">${pct(p)}<small>${(o.puntos/n>=0?"+":"−")+Math.abs(o.puntos/n).toFixed(0)} pts</small></b></div>`;}).join("")+
+      <b class="gana">${pct(p)}<small>${Math.round(o.puntos/n)>0?"+":Math.round(o.puntos/n)<0?"−":""}${Math.abs(Math.round(o.puntos/n))} pts</small></b></div>`;}).join("")+
     `<p class="muted">Cuántas veces gana la pareja y puntos de media, en ${n} repartos posibles jugados hasta el final. La IA no ve las manos: las imagina según lo jugado, los pases y las pensadas.</p>`;
 }
 const norma=k=>k.split("-").sort().join("-");

@@ -2,7 +2,7 @@
    Al subir una versiÃ³n nueva sube el numero: 'domino-v14' -> 'domino-v14', etc.
    Si no, los dispositivos que ya tienen la app instalada se quedan con
    la version vieja. scripts/bump-sw.ps1 lo hace solo. */
-const CACHE = "domino-v20";
+const CACHE = "domino-v21";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./engine.js", "./conocimiento.js", "./clasificacion.js", "./partida.js",
   "./ejercicios.js", "./intentos.js", "./torneo.js", "./nube.js", "./tablero.js", "./analisis.js", "./panel-analisis.js", "./ui.js", "./reparto.js", "./mesa.js", "./mesa.css",
