@@ -56,6 +56,9 @@ function desdeJugada(partida, n, opciones) {
     origen: o.origen || "propia",
   }, o.clasificacion || {}));
 
+  const solucion = { ficha: j.ficha, lado: j.lado || null, pensada: j.pensada || null,
+                     sistema: j.sistema || null };
+  if (j.larga) solucion.larga = true;
   return {
     version: VERSION_EJ,
     id: o.id || null,
@@ -64,8 +67,7 @@ function desdeJugada(partida, n, opciones) {
     n: n,
     jugador: j.jugador,
     partida: corte,
-    solucion: { ficha: j.ficha, lado: j.lado || null, pensada: j.pensada || null,
-                sistema: j.sistema || null },
+    solucion: solucion,
     explicacion: o.explicacion || j.comentario || "",
     clasificacion: clas,
     de: { partida: partida.id || null, titulo: partida.titulo || "", jugada: n },
@@ -97,7 +99,7 @@ function solucionTextoEjercicio(ej) {
   const s = ej.solucion || {};
   if (!s.ficha) return "(sin solución)";
   const lado = s.lado === "I" ? " por la izquierda" : s.lado === "D" ? " por la derecha" : "";
-  const pen = s.pensada ? ", " + s.pensada + (s.sistema ? " en " + s.sistema : "") : "";
+  const pen = s.pensada ? ", " + s.pensada + (s.larga ? " larga" : "") + (s.sistema ? " en " + s.sistema : "") : "";
   return s.ficha + lado + pen;
 }
 

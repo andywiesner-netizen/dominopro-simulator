@@ -34,6 +34,9 @@ console.log("Caso 2 de Andy: salgo 3-3 y pasan el segundo y el tercero");
   eq("el cuarto tiene seguro los treses que faltan", c.seguras, ["0-3", "2-3", "3-4", "3-6"]);
   eq("y son cuatro, ni mas ni menos", [c.numeros[3].min, c.numeros[3].max], [4, 4]);
   eq("solo el puede tenerlos", s.numeros[3].pueden, [3]);
+  const r = A.reventadas(e, s);
+  eq("las reventadas son lo que generan esos treses", [r.length, r[0].jugador, r[0].genera.map(g => g.v)], [1, 3, [0, 2, 4, 6]]);
+  eq("con las mias de cada una", r[0].genera.map(g => g.mias.length), [1, 2, 1, 0]);
   t("cada quien tiene siete en la cuenta", s.jugadores.every(x => Math.abs(Object.values(x.prob).reduce((a, b) => a + b, 0) - x.quedan) < 1e-9));
 }
 console.log("Caso 3 de Andy: 3-3 SPP a mi derecha, mi compañero 3-6 SPP, y tengo el 6-6");
@@ -58,6 +61,23 @@ console.log("Una lectura que no cabe en lo que se sabe");
   const e = mesa(["6-6", "1-6", "2-6", "4-6", "5-6", "1-1", "0-0"], [j(1, "3-3", null, "SPP"), j(2, "3-6", "D", "SPP")], 1, comb);
   const o = A.lecturas(e, A.saber(e))[1].opciones.find(x => x.sistema === "moderno");
   eq("se marca que no cuadra", o.cuadra, false);
+}
+console.log("La pensada larga");
+{
+  const h = [j(1, "3-3", null, "SPP"), j(2, "3-6", "D", "CPP"), j(3, "2-3", "I", "SPP"), pasa(0), j(1, "2-6", "I", "SPP"), j(2, "4-6", "D", "CPP")];
+  const con = larga => { const x = h.map(y => Object.assign({}, y)); x[5].larga = larga; x[1].larga = larga;
+    return mesa(["0-0", "0-1", "1-3", "3-4", "0-5", "4-5", "1-1"], x, 1, comb); };
+  const e = con(true), sin = con(false), quita = l => l.map(x => { const y = Object.assign({}, x); delete y.larga; delete y.otraPunta; return y; });
+  const l = A.lecturas(e, A.saber(e));
+  t("con las dos puntas iguales no hay otra que contar", l.every(x => x.otraPunta === undefined));
+  eq("sigue siendo una CPP para todo lo demas", quita(l), A.lecturas(sin, A.saber(sin)));
+  const g = mesa(["0-0", "0-1", "1-3", "3-4", "0-5", "4-5", "1-1"], [j(1, "3-6", null, "SPP"), Object.assign(j(2, "2-3", "I", "CPP"), { larga: true })], 1, comb);
+  eq("dice que punta dejo sin jugar", A.lecturas(g, A.saber(g))[1].otraPunta, 6);
+  const t1 = T.tempo({ pensada: "SPP" }, true), t2 = T.tempo({ pensada: "CPP" }, true), t3 = T.tempo({ pensada: "CPP", larga: true }, true);
+  t("al jugar tarda mas que la CPP, y esta mas que la SPP", t1 < t2 && t2 < t3);
+  const p = P.desdeEstado({ hand: new Set(["0-0"]), hist: [Object.assign(j(0, "6-6", null, "CPP"), { larga: true })] }, { salidor: 0, modo: "vivo", id: "x" });
+  const v = P.desdeTexto(P.aTexto(p));
+  eq("se guarda y se recupera en texto", [v.jugadas[0].pensada, v.jugadas[0].larga], ["CPP", true]);
 }
 console.log("Tras jugar");
 {

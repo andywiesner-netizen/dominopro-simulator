@@ -130,6 +130,16 @@ const Analisis = (function () {
     });
     return { min: min, max: max };
   }
+  function puntasAntes(sec, i) {
+    let e = null;
+    sec.slice(0, i).forEach(x => {
+      const t = num(x.ficha);
+      if (!e) { e = t.slice(); return; }
+      const k = x.punta === "D" ? 1 : 0;
+      e[k] = t[0] === e[k] ? t[1] : t[0];
+    });
+    return e;
+  }
   /* Las lecturas de los demas, cada una con lo que implicaria AHORA: entre
      cuantas y cuantas fichas de ese numero le quedan, y si eso cabe en lo que
      ya se sabe seguro. */
@@ -143,6 +153,13 @@ const Analisis = (function () {
       const i = marcadas[n.jugador + n.ficha], x = estado.secuencia[i], t = num(n.ficha);
       const r = { jugador: n.jugador, ficha: n.ficha, pensada: n.pensada, esSalida: n.esSalida, dice: n.dice, opciones: [] };
       if (n.esSalida) return r;
+      /* La pensada larga dice algo mas (Andy): si estaba encabezado por la otra
+         punta, no le interesa jugarla. Solo cabe si las puntas eran distintas. */
+      if (x.larga) {
+        const e = puntasAntes(estado.secuencia, i), otra = e[0] === x.castiga ? e[1] : e[0];
+        r.larga = true;
+        if (otra !== x.castiga) r.otraPunta = otra;
+      }
       const doble = t[0] === t[1], antes = estado.secuencia.slice(0, i).map(y => y.ficha);
       const suyas = v => estado.secuencia.slice(i + 1).filter(y => y.jugador === n.jugador && lleva(y.ficha, v));
       const ops = n.opciones || [{ sistema: doble ? null : n.sistema, numero: n.numero, peso: 1, dice: n.dice }];
@@ -164,6 +181,17 @@ const Analisis = (function () {
       });
       return r;
     });
+  }
+
+  /* Reventadas (Andy, sobre su ejemplo del 3-3 con dos pases): los numeros que
+     generaria el unico que puede jugar una punta, con cuantas mias hay de cada. */
+  function reventadas(estado, s) {
+    const puntas = estado.ends ? estado.ends.filter((v, i, a) => a.indexOf(v) === i) : [];
+    return puntas.filter(v => s.numeros[v].pueden.length === 1).map(v => ({
+      punta: v, jugador: s.numeros[v].pueden[0],
+      genera: s.numeros[v].fuera.map(k => { const t = num(k), g = t[0] === v ? t[1] : t[0];
+        return { ficha: k, v: g, mias: s.numeros[g].mias }; }),
+    }));
   }
 
   /* Tus dobles: cuantas quedan fuera para poder soltarlos y quien las tiene. */
@@ -242,7 +270,7 @@ const Analisis = (function () {
     return sale;
   }
 
-  const api = { saber, de, probPasa, trasJugar, lecturas, dobles, repartos, TODAS, lleva };
+  const api = { saber, de, probPasa, trasJugar, lecturas, dobles, reventadas, repartos, TODAS, lleva };
   if (nodo) module.exports = api;
   return api;
 })();

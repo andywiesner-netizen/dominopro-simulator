@@ -53,6 +53,8 @@ function htmlSabe(e,s){
         `<td class="${q.max===0?"no":q.min?"si":""}">${q.max===0?"no":q.min?(q.min===q.max?q.min:q.min+"+"):pct(q.p)}</td>`).join("")}</tr>`).join("")}</table>
     <p class="muted">Probabilidad de que tenga alguna ficha de cada número, solo por lo jugado y los pases. «No» y los números en verde (cuántas tiene) son seguros.</p>
     <h3>Seguro</h3>${seguro.join("")||"<p>Nadie ha pasado: todavía no se descarta nada.</p>"}
+    ${Analisis.reventadas(e,s).map(r=>`<h3>Reventadas de ${ROLE[r.jugador]}</h3><p>Solo ${ROLE[r.jugador]} puede jugar el ${r.punta}. ${r.genera.length===1?"Generaría":`Tiene ${r.genera.length} formas y puede generar`}:</p>${r.genera.map(g=>
+        `<div class="item">${tileK(g.ficha,"sm")}<div>${g.v===r.punta?`El doble: deja el ${g.v}`:`Genera el <b>${g.v}</b>`}<small>${g.v===r.punta?"":g.mias.length?`${e.yo?"Tiene":"Tienes"} ${g.mias.length} ${palo(g.v,g.mias.length)}: ${g.mias.join(", ")}`:`${e.yo?"No tiene":"No tienes"} ${NOMBRE_PALO[g.v]}`}</small></div></div>`).join("")}`).join("")}
     ${puntas.length?`<h3>En las puntas</h3>${puntas.map(deNumero).join("")}
       <details><summary>Los demás números</summary>${[0,1,2,3,4,5,6].filter(v=>!puntas.includes(v)).map(deNumero).join("")}</details>`:""}
     ${L.length?`<h3>Lo que dicen las pensadas</h3><p class="muted">Vale si quien jugó informa así. No es seguro.</p>${L.slice().reverse().map(htmlLectura).join("")}`:""}
@@ -64,12 +66,12 @@ const cuantasQuedan=o=>{
   return o.max<7?`le queda${o.max>1?"n":""} como mucho ${o.max} ${palo(o.numero,o.max)}`:"";
 };
 function htmlLectura(l){
-  const cab=`<b>${ROLE[l.jugador]}</b> ${l.esSalida?"salió con":"jugó"} ${l.ficha} ${l.pensada}`;
+  const cab=`<b>${ROLE[l.jugador]}</b> ${l.esSalida?"salió con":"jugó"} ${l.ficha} ${l.pensada}${l.larga?" larga":""}`;
   if(l.esSalida||!l.opciones.length)return `<div class="item"><div>${cab}<small>${conMayuscula(l.dice)}.</small></div></div>`;
   return `<div class="item"><div>${cab}${l.opciones.map(o=>{
     const q=cuantasQuedan(o),como=o.sistema?`Si habla en ${NOMBRE_SIS[o.sistema]}${o.peso<1?` (${pct(o.peso)})`:""}: `:"";
     return `<small${o.cuadra?"":' class="tachada"'}>${como}${o.dice}${q?`; ahora ${q}`:""}.${o.cuadra?"":" No cuadra con lo que se sabe seguro."}</small>`;
-  }).join("")}</div></div>`;
+  }).join("")}${l.otraPunta!==undefined?`<small>Pensó largo y dejó el ${l.otraPunta}: si está encabezado por ahí, no le interesa jugarlo por alguna razón, quizá por no dar la piedra del oponente.</small>`:""}</div></div>`;
 }
 function htmlDoble(d,e){
   const n=NOMBRE_PALO[d.v],comp=ROLE[(e.yo+2)%4];

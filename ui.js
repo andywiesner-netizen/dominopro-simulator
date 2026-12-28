@@ -888,7 +888,9 @@ function ultimaFicha(){
   for(let i=juego.n;i>0;i--)if(!juego.partida.jugadas[i-1].pase)return i;
   return 0;
 }
-const txtJugada=j=>j.pase?"pasó":j.ficha+(j.pensada?" "+j.pensada:"");
+/* la marca que se lee: la larga es una CPP a la que se le añade algo */
+const marcaDe=j=>j.pensada?j.pensada+(j.larga?" larga":""):"";
+const txtJugada=j=>j.pase?"pasó":j.ficha+(j.pensada?" "+marcaDe(j):"");
 function htmlGuardar(){
   const p=juego.partida,t=p.jugadas.length,n=ultimaFicha(),j=n&&p.jugadas[n-1],esta=!!enBiblioteca(p.id);
   const vuelta=previa?`<div class="item"><div>La mano anterior, sin guardar<small>${cuantas(previa.partida.jugadas.length)}</small></div><button class="btn" id="gPrevia">Volver a ella</button></div>`:"";
@@ -984,7 +986,7 @@ function panelHistorial(){
   const filas=p.jugadas.map(j=>{
     const marca=j.veredicto?`<b class="vd v-${j.veredicto}">${ICONO[j.veredicto]}</b>`:"";
     const com=j.comentario?`<span title="${j.comentario.replace(/"/g,"'")}">💬</span>`:"";
-    const txt=j.pase?"pasa":`${j.ficha}${j.lado?" "+(j.lado==="I"?"izq":"der"):""}${j.pensada?" · "+j.pensada+(j.sistema?`<span class="muted"> (${SIS_CORTO[j.sistema]})</span>`:""):""}`;
+    const txt=j.pase?"pasa":`${j.ficha}${j.lado?" "+(j.lado==="I"?"izq":"der"):""}${j.pensada?" · "+marcaDe(j)+(j.sistema?`<span class="muted"> (${SIS_CORTO[j.sistema]})</span>`:""):""}`;
     return `<button class="histrow${juego.n===j.n?" aqui":""}" data-jug="${j.n}">
       <span>${j.n}. <b>${ROLE[SEAT_DE(j.jugador)]}</b> ${txt}</span><span>${marca} ${com}</span></button>`;
   }).join("");
@@ -1043,7 +1045,7 @@ function panelJugada(n){
     </div>`;
   dpanel(`Jugada ${n} · ${ROLE[seat]}`,`
     <div class="center" style="margin-bottom:6px">${j.pase?'<span class="muted">pasa</span>'
-      :tileHTML(kt(j.ficha)[0],kt(j.ficha)[1],"md")+`<div class="muted">${j.lado==="I"?"por la izquierda":j.lado==="D"?"por la derecha":"salida"}${j.pensada?" · "+j.pensada:""}</div>`}</div>
+      :tileHTML(kt(j.ficha)[0],kt(j.ficha)[1],"md")+`<div class="muted">${j.lado==="I"?"por la izquierda":j.lado==="D"?"por la derecha":"salida"}${j.pensada?" · "+marcaDe(j):""}</div>`}</div>
     <div class="probpanel">
       ${juego.soloLectura
         ? `<div class="row"><span class="muted">Veredicto</span><span>${j.veredicto?ICONO[j.veredicto]+" "+j.veredicto:"sin veredicto"}</span></div>`+
@@ -1161,7 +1163,7 @@ function exportarPosiciones(p){
     out.push({
       partida:p.id||null, titulo:p.titulo||"", n:j.n, jugador:j.jugador,
       estado:estado,
-      jugado:j.pase?{pase:true}:{ficha:j.ficha,lado:j.lado,pensada:j.pensada||null},
+      jugado:j.pase?{pase:true}:{ficha:j.ficha,lado:j.lado,pensada:j.pensada||null,larga:!!j.larga},
       sugerido:sug?{ficha:sug.recomendada.ficha,punta:sug.recomendada.punta,
                     confianza:sug.confianza,razones:sug.razones}:null,
       veredicto:j.veredicto||null, comentario:j.comentario||"",

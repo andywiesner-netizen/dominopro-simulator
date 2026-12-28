@@ -45,7 +45,7 @@ const corto=p=>p%2&&(innerWidth<700||innerHeight<=520)?["","Der.","","Izq."][p]:
 const ultima=pos=>{for(let i=pos.hist.length-1;i>=0;i--)if(!pos.hist[i].paso)return i;return -1;};
 const seVe=(i,ult)=>!!ej||aj.marcas==="siempre"||(aj.marcas==="ultima"&&i===ult);
 const frase=t=>t?t[0].toUpperCase()+t.slice(1)+(/[.?!]$/.test(t)?"":"."):"";
-const txt=x=>x.ficha+(x.pensada?" "+x.pensada:"");
+const txt=x=>x.ficha+(x.pensada?" "+marcaDe(x):"");
 
 /* ---- fichas: una sola medida para todas, --u ---- */
 const PUNTOS=[[],[[2,2]],[[1,1],[3,3]],[[1,1],[2,2],[3,3]],[[1,1],[1,3],[3,1],[3,3]],[[1,1],[1,3],[3,1],[3,3],[2,2]],[[1,1],[2,1],[3,1],[1,3],[2,3],[3,3]]];
@@ -91,8 +91,8 @@ function pintaMesa(pos,muestras){
     e.className="f"+(o.muestra?" muestra"+(o.elige?" hueco":""):o.i===ult?" ult":"")+(!o.muestra&&o.i===nueva?" nueva":"");
     e.style.cssText=`left:${W/2+(q.x-cx)*u}px;top:${H/2+(q.y-cy)*u+8}px;width:${q.w*u}px;height:${q.h*u}px`;
     const m=o.muestra||seVe(o.i,ult)?o.pensada:null, chica=u<32&&(ej||aj.marcas==="siempre");
-    e.innerHTML=ficha(q.a,q.b,q.v)+(m?`<span class="mk ${m}${chica?" chica":""}">${m}</span>`:"")+
-      (!o.muestra?`<button class="toca" data-ver="${o.i}" aria-label="${o.ficha} de ${nombre(o.jugador)}${m?", "+m:""}"></button>`
+    e.innerHTML=ficha(q.a,q.b,q.v)+(m?`<span class="mk ${m}${chica?" chica":""}">${o.larga?"Larga":m}</span>`:"")+
+      (!o.muestra?`<button class="toca" data-ver="${o.i}" aria-label="${o.ficha} de ${nombre(o.jugador)}${m?", "+marcaDe(o):""}"></button>`
         :o.elige?`<button class="toca" data-elige="${o.lado||""}" aria-label="Poner aquí el ${o.ficha}"></button>`:"");
     if(!o.muestra)vivas.add(String(o.i));
   });
@@ -135,7 +135,7 @@ function pinta(){
   $("#yo").textContent=nombre(yo)+(pos.fin&&pos.m[yo]&&pos.m[yo].length?" · "+puntos(pos.m[yo]):"");
   let muestras=[];
   if(cerrada){const v=vistas().find(x=>x.id===ej.ve);if(v&&v.ficha)muestras=[v];}
-  else if(sel)muestras=sel.lado!==undefined?[{ficha:sel.ficha,lado:sel.lado,pensada:pen==="auto"?null:pen}]
+  else if(sel)muestras=sel.lado!==undefined?[{ficha:sel.ficha,lado:sel.lado,pensada:pen==="auto"?null:pen==="larga"?"CPP":pen,larga:pen==="larga"}]
     :legales.filter(x=>x.ficha===sel.ficha).map(x=>Object.assign({elige:true},x));
   else if(sug)muestras=[Object.assign({elige:true},sug)];
   barra(s);nota(s);pintaMesa(pos,muestras);
@@ -167,7 +167,7 @@ const ICO={ini:"M5 5h3v14H5zM20 5v14L9 12z",atras:"M17 5v14L6 12z",sig:"M7 5v14l
 let barraPuesta="";
 const boton=(id,t,on=true,main=false)=>`<button data-b="${id}"${main?' class="main"':""}${on?"":" disabled"}>${t}</button>`;
 const grupo=(h,x="")=>`<div class="gr" ${x}>${h}</div>`;
-const pensadas=op=>grupo(op.map(x=>`<button data-pen="${x}" aria-pressed="${pen===x}">${x==="auto"?"Auto":x}</button>`).join(""),'role="group" aria-label="Con qué pensada juegas"');
+const pensadas=op=>grupo(op.map(x=>`<button data-pen="${x}" aria-pressed="${pen===x}">${{auto:"Auto",larga:"Larga"}[x]||x}</button>`).join(""),'role="group" aria-label="Con qué pensada juegas"');
 function ponBarra(h){
   if(h===barraPuesta)return;
   const a=document.activeElement,k=barraEl.contains(a)?["b","pen","ir","ve","mv"].filter(x=>a.dataset[x]!==undefined&&(x!=="ir")).map(x=>`[data-${x}="${a.dataset[x]}"]`)[0]||(a.title?`[title="${a.title}"]`:""):"";
@@ -192,7 +192,7 @@ function barra(s){
       `<button data-b="historial" class="cuenta" title="Historial" aria-label="Jugada ${n} de ${t}. Ver el historial">${n} de ${t}</button>`+
       ico(`data-ir="${n+1}"`,"Adelante",n<t||robot,ICO.sig)+ico('data-b="reproduce"',rep?"Parar":"Reproducir la mano",n<t,rep?ICO.parar:ICO.rep)+
       ico(`data-ir="${t}"`,"Al final",n<t,ICO.fin),'id="nav"')+
-    pensadas(["auto","CPP","SPP"])+
+    pensadas(["auto","SPP","CPP","larga"])+
     grupo(accion+boton("analisis","Análisis")+boton("partidas","Partidas")+boton("ejercicios","Ejercicios")+boton("marcas","Marcas")+boton("mesa","Mesa")));
 }
 
@@ -221,6 +221,7 @@ function juega(x,marca){
     }
   }
   j.pensada=marca||(pen==="auto"?pensadaAuto(juego.partida,juego.n,j):pen);
+  if(j.pensada==="larga"){j.pensada="CPP";j.larga=true;}
   pausa=false;pon(j);
 }
 /* Lo que aconseja el sugeridor a quien le toca, con lo que el sabe. */
@@ -437,7 +438,7 @@ function panelMarcas(){
     ultima:["Hasta la siguiente jugada","Se ve y desaparece: te toca recordarla."],
     nunca:["Nunca","Solo te guía el ritmo con que juegan."],
   }).map(([k,[t,s]])=>`<div class="item"><div>${t}<small>${s}</small></div><button class="btn${aj.marcas===k?" gold":""}" data-marcas="${k}" aria-pressed="${aj.marcas===k}">${aj.marcas===k?"Elegido":"Elegir"}</button></div>`).join("")}
-    ${casilla("ritmo","Jugar al ritmo de la pensada","SPP rápido, CPP lento. También al avanzar y al reproducir.")}`);
+    ${casilla("ritmo","Jugar al ritmo de la pensada","SPP rápido, CPP lento, CPP larga más aún. También al avanzar y al reproducir.")}`);
   document.querySelectorAll("#dpanel [data-marcas]").forEach(b=>b.onclick=()=>{aj.marcas=b.dataset.marcas;guardaAjustes();pinta();panelMarcas();});
   $("#dpanel [data-aj]").onchange=ev=>{aj.ritmo=ev.target.checked;guardaAjustes();};
 }
@@ -447,19 +448,20 @@ function panelMarcas(){
 function panelFicha(i,respuesta){
   const s=escena(),j=s.partida.jugadas[i],p=SEAT_DE(j.jugador);
   if(respuesta===undefined&&j.pensada&&!seVe(i,ultima(s.pos))){
-    dpanel(j.ficha,`<p>La jugó <b>${nombre(p)}</b>. ¿Recuerdas con qué pensada?</p><div class="btnrow grow">${["CPP","SPP",""].map(v=>`<button class="btn" data-rec="${v}">${v||"No recuerdo"}</button>`).join("")}</div>`);
+    dpanel(j.ficha,`<p>La jugó <b>${nombre(p)}</b>. ¿Recuerdas con qué pensada?</p><div class="btnrow grow">${["SPP","CPP",...(s.partida.jugadas.some(x=>x.larga)?["CPP larga"]:[]),""].map(v=>`<button class="btn" data-rec="${v}">${v||"No recuerdo"}</button>`).join("")}</div>`);
     document.querySelectorAll("#dpanel [data-rec]").forEach(b=>b.onclick=()=>panelFicha(i,b.dataset.rec));
     return;
   }
   const fija=ej||juego.soloLectura;
-  dpanel(j.ficha,`${respuesta===undefined?"":`<p><b>${!respuesta?"Era "+j.pensada:respuesta===j.pensada?"Correcto: "+j.pensada:"No: era "+j.pensada}.</b></p>`}
-    <p>La jugó <b>${nombre(p)}</b> en la jugada ${i+1}, ${j.pensada||"sin marca"}. ${queInforma(s.partida,i+1)}</p>
-    ${fija?"":`<p>Si no estás de acuerdo con la pensada, cámbiala:</p><div class="pest" role="group" aria-label="Pensada">${["CPP","SPP",""].map(v=>`<button data-cambia="${v}" aria-pressed="${(j.pensada||"")===v}">${v||"Sin marca"}</button>`).join("")}</div>`}
+  dpanel(j.ficha,`${respuesta===undefined?"":`<p><b>${!respuesta?"Era "+marcaDe(j):respuesta===marcaDe(j)?"Correcto: "+marcaDe(j):"No: era "+marcaDe(j)}.</b></p>`}
+    <p>La jugó <b>${nombre(p)}</b> en la jugada ${i+1}, ${marcaDe(j)||"sin marca"}. ${queInforma(s.partida,i+1)}</p>
+    ${fija?"":`<p>Si no estás de acuerdo con la pensada, cámbiala:</p><div class="pest" role="group" aria-label="Pensada">${["SPP","CPP","CPP larga",""].map(v=>`<button data-cambia="${v}" aria-pressed="${marcaDe(j)===v}">${v||"Sin marca"}</button>`).join("")}</div>`}
     ${ej?"":`<div class="btnrow grow"><button class="btn" id="fIr">Ir a esta jugada</button><button class="btn" id="fAnota">${juego.soloLectura?"Ver la anotación":"Anotar y comparar"}</button></div>`}`);
   document.querySelectorAll("#dpanel [data-cambia]").forEach(b=>b.onclick=()=>{
-    j.pensada=b.dataset.cambia||null;
+    j.pensada=b.dataset.cambia.slice(0,3)||null;
+    if(b.dataset.cambia==="CPP larga")j.larga=true;else delete j.larga;
     if(enBiblioteca(juego.partida.id))guardarAnotacion();
-    pinta();panelFicha(i,respuesta===undefined?undefined:j.pensada||"");
+    pinta();panelFicha(i,respuesta===undefined?undefined:marcaDe(j));
   });
   if(!ej){$("#fIr").onclick=()=>{ir0(i+1);clearPanel();};$("#fAnota").onclick=()=>{ir0(i+1);panelJugada(i+1);};}
 }

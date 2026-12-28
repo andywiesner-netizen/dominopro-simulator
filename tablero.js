@@ -16,10 +16,10 @@ const Tablero = (function () {
 
   /* Cuanto tarda cada jugada, en milisegundos. SPP va rapido y CPP lento: el
      ritmo tambien informa. A prueba: para cambiarlo, solo aqui. */
-  const RITMO = { SPP: 800, CPP: 2800, sinMarca: 1500, pase: 950 };
+  const RITMO = { SPP: 800, CPP: 2800, larga: 5500, sinMarca: 1500, pase: 950 };
   function tempo(j, conRitmo) {
     if (!conRitmo || j.pase) return RITMO.pase;
-    return RITMO[j.pensada] || RITMO.sinMarca;
+    return RITMO[j.larga ? "larga" : j.pensada] || RITMO.sinMarca;
   }
 
   /* 28 fichas en cuatro manos de 7. */
@@ -72,7 +72,7 @@ const Tablero = (function () {
     const j = { n: n + 1, jugador: L4[jugada.jugador] };
     if (jugada.pase) j.pase = true;
     else Object.assign(j, { ficha: jugada.ficha, lado: jugada.lado || null,
-      pensada: jugada.pensada || null, veredicto: null, comentario: "" });
+      pensada: jugada.pensada || null, veredicto: null, comentario: "" }, jugada.larga ? { larga: true } : null);
     p.jugadas.push(j);
     return p;
   }
@@ -85,7 +85,7 @@ const Tablero = (function () {
     let ends = null;
     pos.hist.forEach((h, i) => {
       if (h.paso) return;
-      const t = num(h.ficha), o = { i: i, ficha: h.ficha, jugador: h.jugador, pensada: h.pensada };
+      const t = num(h.ficha), o = { i: i, ficha: h.ficha, jugador: h.jugador, pensada: h.pensada, larga: h.larga };
       if (!ends) { ends = t.slice(); r.ini = Object.assign(o, { a: t[0], b: t[1] }); return; }
       const s = h.punta === "I" ? 0 : 1;
       r[s ? "der" : "izq"].push(Object.assign(o, une(h.ficha, ends[s])));
