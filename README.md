@@ -44,6 +44,7 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 | `piloto-taller.test.js` | cinco láminas del Taller (`tests/piloto/casos-taller.json`): integridad y comparación con el motor |
 | `sugerir-pensada.test.js` | pensada que acompaña a la sugerencia |
 | `sugerir.test.js` | sugeridor contra los ejercicios del Taller |
+| `tablero.test.js` | la mano en la mesa: jugadas legales, seguir por otro camino y colocación de la cadena |
 
 `lectura-pensadas` y `sugerir` terminan siempre con código 0: hay que leer su
 salida. En `lectura-pensadas` hay hoy una comprobación que sale como `FALLA`
@@ -55,13 +56,31 @@ Taller las lista al final, para arbitraje: no cuentan como error ni como acierto
 `tests/calibrar.js`, `tests/mecanismo.js` y `tests/torneo.js` no son pruebas:
 miden y reportan. La interfaz no tiene tests.
 
+## La mesa
+
+La barra de arriba tiene la navegación (inicio, atrás, adelante, reproducir y
+final; el contador abre el historial), la pensada de tu próxima jugada y los
+paneles. Los paneles se cierran con ESC y se arrastran por el título.
+
+- **Marcas**: cuándo se ven CPP y SPP (siempre, hasta la siguiente jugada o
+  nunca, para practicar la retención) y si se juega al ritmo de la pensada. Los
+  tiempos están en `Tablero.RITMO`, en `tablero.js`.
+- **Mesa**: reparto, quién sale, convenio de salida, sistema de cada jugador,
+  estrella ★ de la IA que ve las cuatro manos, simulaciones y asistente en vivo.
+- **Partidas**: guardar la partida o solo la jugada como ejercicio, y la
+  biblioteca. Jugar desde una jugada anterior sigue por otro camino; si la
+  partida estaba guardada, no cambia.
+
+Los otros tres jugadores mueven con el sugeridor, solo con lo que cada uno sabe.
+
 ## Resolver un ejercicio
 
-En **Partida → Ejercicios → Resolver** el alumno decide primero, sin ver nada de
-la IA. Puede pedir la recomendación antes de responder, o contestar «No sé,
-muéstrame». Al responder ve las opciones de la IA con sus razones y la fuente de
-cada una: la lámina del Taller, o «criterio de la app» si no hay lámina. No se
-puntúa ni se adapta a ningún nivel.
+En **Ejercicios → Resolver** el alumno decide primero, sobre la misma mesa y sin
+ver nada de la IA. Puede pedir la recomendación antes de responder, o contestar
+«No sé». Al responder ve en la mesa la suya, la del autor y la de la IA; en «Por
+qué» están las opciones de la IA con sus razones y la fuente de cada una: la
+lámina del Taller, o «criterio de la app» si no hay lámina. No se puntúa ni se
+adapta a ningún nivel.
 
 Cada respuesta se guarda en el dispositivo (`intentos_v1`) como JSON plano, con
 ids que no cambian y las etiquetas en una lista por parámetro, para poder
@@ -70,7 +89,7 @@ respuestas de otras personas; hoy, sin nube, no las hay.
 
 ## Estructura
 
-- `index.html`, `styles.css`, `reparto.css` — página y estilos.
+- `index.html`, `styles.css`, `mesa.css` — página y estilos; los de la mesa, la barra y el panel, en `mesa.css`.
 - `engine.js` — reglas de la mesa, jugadas legales e IA que ve las cuatro manos.
 - `conocimiento.js` — criterios del Taller: análisis de mano, salida, pensadas y sugeridor.
 - `clasificacion.js` — ejes y temas con que se clasifican partidas y ejercicios.
@@ -79,8 +98,10 @@ respuestas de otras personas; hoy, sin nube, no las hay.
 - `intentos.js` — el ejercicio en dos tiempos: la respuesta del alumno y con qué se compara.
 - `torneo.js` — partidas simuladas entre jugadores movidos por el sugeridor.
 - `nube.js` — compartir una partida dentro del enlace; hoy sin servidor.
-- `ui.js` — la interfaz: mesa, paneles, biblioteca y ejercicios.
-- `reparto.js` — reparto de las fichas sobre la mesa; se carga después de `ui.js`.
+- `tablero.js` — la mano en la mesa como partida más cursor, el ritmo y la colocación de la cadena; sin pantalla.
+- `ui.js` — paneles, biblioteca, ejercicios y asistente en vivo.
+- `reparto.js` — reparto a mano sobre la mesa.
+- `mesa.js` — la mesa y su barra: jugar, navegar, reproducir y resolver ejercicios. Se carga el último y arranca la app.
 - `sw.js` — service worker: guarda la app para usarla sin conexión.
 
 Al añadir un archivo que cargue `index.html`, añádelo también a `ASSETS` en

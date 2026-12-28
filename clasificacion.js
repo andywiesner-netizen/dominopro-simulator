@@ -13,7 +13,7 @@
    propia, de que partida y jugada. */
 
 const MOMENTOS = [
-  { id: "salida",    nombre: "Salida",          ayuda: "la mesa esta clasVacia" },
+  { id: "salida",    nombre: "Salida",          ayuda: "la mesa esta vacia" },
   { id: "primera",   nombre: "Primera vuelta",  ayuda: "las primeras cuatro jugadas" },
   { id: "medio",     nombre: "Medio juego",     ayuda: "la mano ya esta abierta" },
   { id: "cierre",    nombre: "Cierre",          ayuda: "quedan pocas fichas" },

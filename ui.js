@@ -1,24 +1,58 @@
 "use strict";
-/* ================= UI (DOM + eventos) =================
-   Depende de engine.js, que se carga antes. */
+/* ================= UI: paneles, biblioteca, ejercicios y asistente en vivo =================
+   La mesa (dibujarla y jugar) esta en mesa.js, que se carga despues. */
 const PIPMAP={0:[],1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,4,7,3,6,9]};
-const ROLE={0:"TÚ",1:"RD",2:"CO",3:"RI"};
+const ROLE={0:"Tú",1:"Derecha",2:"Compañero",3:"Izquierda"};
 
 function halfHTML(n){const on=new Set(PIPMAP[n]);let c="";for(let i=1;i<=9;i++)c+=`<span class="pip ${on.has(i)?'on':''}"></span>`;return `<span class="half">${c}</span>`;}
 function tileHTML(a,b,cls=""){return `<span class="domino ${cls}">${halfHTML(a)}<span class="divider"></span>${halfHTML(b)}</span>`;}
 function tileK(k,cls=""){const t=kt(k);return tileHTML(t[0],t[1],cls+(t[0]===t[1]?" vert":""));}
 
 const $=s=>document.querySelector(s);
-const SCREENS=['liveSetup','liveGame','liveResult','simGame','simResult','simBulk'];
+const SCREENS=['liveSetup','liveGame','liveResult','simGame','simBulk'];
 function show(id){SCREENS.forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0);}
-// la mesa es la pantalla de entrada y de salida: volver = mesa vacía (idle)
-function goTable(){analisis=null;partidaAbierta=null;GS=null;simIdle();show('simGame');}
-document.querySelectorAll('[data-mesa]').forEach(b=>b.onclick=goTable);
-document.querySelectorAll('[data-simdeal]').forEach(b=>b.onclick=()=>irAlReparto());
-$("#tbLive").onclick=()=>{liveRestart();show('liveSetup');};
+document.querySelectorAll('[data-mesa]').forEach(b=>b.onclick=()=>{Mesa.recogeVivo();show('simGame');Mesa.ciclo();});
 
+const cuantas=n=>n+(n===1?" jugada":" jugadas");
+
+/* ---- aviso breve, con botones si hay algo que decidir o deshacer ---- */
 let toastT=null;
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1400);}
+function toast(msg,botones){
+  const t=$("#toast");clearTimeout(toastT);
+  t.innerHTML=`<span>${htmlSeguro(msg)}</span>`;
+  (botones||[]).forEach(([txt,fn])=>{const b=document.createElement("button");b.textContent=txt;b.onclick=()=>{t.hidden=true;fn();};t.appendChild(b);});
+  t.hidden=false;toastT=setTimeout(()=>t.hidden=true,botones?7000:2600);
+}
+
+/* ---- el panel: uno solo para todo ----
+   Se cierra con ESC y se arrastra por el titulo para ver la mesa; en el
+   telefono sube desde abajo. Mientras esta abierto, la mano espera. */
+function dpanel(titulo,html){
+  const p=$("#panel"),nuevo=p.hidden;
+  $("#ptit").textContent=titulo;$("#dpanel").innerHTML=html;
+  p.hidden=false;$("#dpanel").scrollTop=0;
+  if(nuevo){
+    if(!p.dataset.movido){p.style.left=Math.max(12,innerWidth-p.offsetWidth-20)+"px";p.style.top="58px";}
+    // si lo dejaste muy abajo, sube lo justo para que quepa entero
+    else p.style.top=Math.max(0,Math.min(p.offsetTop,innerHeight-p.offsetHeight-8))+"px";
+    Mesa.espera();$("#pcerrar").focus({preventScroll:true});
+  }
+}
+function clearPanel(){const p=$("#panel");if(p.hidden)return;p.hidden=true;$("#dpanel").innerHTML="";Mesa.ciclo();}
+$("#pcerrar").onclick=clearPanel;
+document.addEventListener("keydown",ev=>{
+  if(ev.key!=="Escape")return;
+  if(!$("#panel").hidden)clearPanel();else Mesa.suelta();
+});
+{
+  const cab=$("#panel").firstElementChild,p=$("#panel");let d=null;
+  cab.onpointerdown=e=>{if(e.target.closest("button")||innerWidth<700)return;
+    const r=p.getBoundingClientRect();d=[e.clientX-r.left,e.clientY-r.top];cab.setPointerCapture(e.pointerId);};
+  cab.onpointermove=e=>{if(!d)return;p.dataset.movido=1;
+    p.style.left=Math.min(innerWidth-90,Math.max(90-p.offsetWidth,e.clientX-d[0]))+"px";
+    p.style.top=Math.min(innerHeight-56,Math.max(0,e.clientY-d[1]))+"px";};
+  cab.onpointerup=cab.onpointercancel=()=>{d=null;};
+}
 
 /* ============================================================
    MODO 1 · ASISTENTE EN VIVO  (solo conoces tu mano)
@@ -121,7 +155,7 @@ function liveOtherTurn(p){
   fits.forEach(f=>{const t=kt(f.k);const d=document.createElement("div");d.className="pick";d.innerHTML=tileHTML(t[0],t[1]);d.onclick=()=>liveChooseOther(p,f.k,f.sides);grid.appendChild(d);});
   // ¿viste la pensada? Por defecto no: se anota null y no se inventa nada.
   const mb=document.createElement("div");mb.className="btnrow grow";mb.style.marginTop="10px";
-  mb.innerHTML=`<div class="muted" style="width:100%;font-size:.75rem;margin-bottom:4px">¿Con qué pensada la jugó?</div>`+
+  mb.innerHTML=`<div class="muted" style="width:100%;margin-bottom:4px">¿Con qué pensada la jugó?</div>`+
     ["CPP","SPP","no vi"].map(v=>{const val=(v==="no vi")?"":v;
       return `<button class="btn ${((liveMarca||"")===val)?"gold":"ghost"}" data-marca="${val}" style="padding:7px 10px;font-size:.8rem">${v}</button>`;}).join("");
   mb.querySelectorAll("[data-marca]").forEach(b=>b.onclick=()=>{liveMarca=b.dataset.marca||null;liveOtherTurn(p);});
@@ -140,7 +174,7 @@ function liveChooseOther(p,k,sides){
 }
 function liveOtherPlay(p,k,side){livePush();
   const cast=LS.ends===null?null:(side==="I"?LS.ends[0]:LS.ends[1]);
-  (LS.hist=LS.hist||[]).push({jugador:p,ficha:k,punta:LS.ends===null?null:side,castiga:cast,pensada:liveMarca,sistema:sistemaDeLaJugada(p),veredicto:null,comentario:null});
+  (LS.hist=LS.hist||[]).push({jugador:p,ficha:k,punta:LS.ends===null?null:side,castiga:cast,pensada:liveMarca,sistema:null,veredicto:null,comentario:null});
   placeOnBoard(LS,k,side);LS.unseen.delete(k);LS.remaining[p]--;LS.passes=0;
   toast(`${ROLE[p]} jugó ${k}${liveMarca?" · "+liveMarca:""}`);liveMarca=null;liveAfter();}
 function liveOtherPass(p){livePush();(LS.hist=LS.hist||[]).push({jugador:p,paso:true,pensada:null,veredicto:null,comentario:null});if(LS.ends!==null){LS.forbidden[p].add(LS.ends[0]);LS.forbidden[p].add(LS.ends[1]);}LS.passes++;toast(`${ROLE[p]} se pasó`);liveAfter();}
@@ -173,353 +207,29 @@ function liveEnd(motivo,winner){
   if(est){h+=`<div style="margin-top:8px" class="muted">Puntos estimados en mano de los demás:</div>`;
     L_OTHERS.forEach(p=>{let e=0;[...LS.unseen].forEach(k=>e+=pip(kt(k))*est.tileProbByKey[k][p]);h+=`<div>${ROLE[p]}: ~${Math.round(e)} pts</div>`;});}
   if(winner!==null){const mine=(winner===0||winner===L_PARTNER);
-    h+=`<div style="margin-top:10px" class="${mine?'win':'lose'}">Domino de ${ROLE[winner]} → gana ${mine?"TU PAREJA (tú + CO) 🎉":"la pareja rival"}.</div>`;
+    h+=`<div style="margin-top:10px" class="${mine?'win':'lose'}">Domino de ${ROLE[winner]} → gana ${mine?"tu pareja 🎉":"la otra pareja"}.</div>`;
   }else h+=`<div style="margin-top:10px" class="muted">Tranca: gana la pareja con menos puntos sumados en mano.</div>`;
   $("#resultView").innerHTML=h;show('liveResult');
 }
 
 /* ============================================================
-   MODO 2 · SIMULADOR (las 4 manos conocidas)
+   LA MANO EN LA MESA
+   Siempre una partida (partida.js) y un cursor: n jugadas hechas. Jugar,
+   retroceder, abrir una guardada o mirar una compartida es lo mismo: cambia n
+   o cambia la partida. soloLectura = compartida por otro: jugar sobre ella
+   crea una variante. mesa.js la pinta y la mueve.
    ============================================================ */
-let owner={}; // key -> playerIdx
-let simStarter=null;
-let simDealMode="manual";
-let GS=null;
+let juego=null;            // {partida, n, soloLectura}
+let previa=null;           // la mano sin guardar que se dejo al empezar otra
+const SEAT_DE=L=>"SENO".indexOf(L);
+const posAhora=()=>Tablero.posicion(juego.partida,juego.n);
+/* Pone otra partida en la mesa. La que habia, si no estaba guardada, queda a mano. */
+function ponerJuego(partida,n,soloLectura){
+  if(juego&&juego.partida.jugadas.length&&!juego.soloLectura&&!estaGuardada(juego.partida))previa=juego;
+  juego={partida:partida,n:n===undefined?partida.jugadas.length:n,soloLectura:!!soloLectura};
+}
+function irAJugada(n){juego.n=Math.max(0,Math.min(n,juego.partida.jugadas.length));Mesa.quieta();}
 
-
-/* ---- juego paso a paso (manual + IA) ---- */
-function startSimGame(){
-  const hands=[0,1,2,3].map(p=>new Set(Object.keys(owner).filter(k=>owner[k]===p)));
-  GS={hands,ends:null,sequence:[],current:simStarter,passes:0,over:false,history:[],log:[],hist:[]};
-  GS.initial=simSnap();
-  show('simGame');simRender();
-}
-function simSnap(){return JSON.stringify({hands:GS.hands.map(s=>[...s]),ends:GS.ends,sequence:GS.sequence,current:GS.current,passes:GS.passes,over:GS.over,log:GS.log.slice(),hist:GS.hist.slice()});}
-function simPush(){GS.history.push(simSnap());if(GS.history.length>400)GS.history.shift();}
-function simRestore(s){sugeridaK=null;const o=JSON.parse(s);GS.hands=o.hands.map(a=>new Set(a));GS.ends=o.ends;GS.sequence=o.sequence;GS.current=o.current;GS.passes=o.passes;GS.over=o.over;GS.log=o.log;GS.hist=o.hist||[];GS.lastKey=null;}
-function simUndo(){if(!GS||!GS.history.length){toast("Estás al inicio");return;}simRestore(GS.history.pop());GS.over=false;show('simGame');simRender();}
-function simToStart(){if(!GS){return;}if(!GS.history.length&&!GS.initial){toast("Ya al inicio");return;}simRestore(GS.initial);GS.history=[];GS.over=false;show('simGame');simRender();}
-$("#sUndo").onclick=simUndo;
-$("#sStart").onclick=simToStart;
-$("#rBack").onclick=simUndo;
-$("#rStart").onclick=simToStart;
-let verTodas=false;
-$("#rotView").onclick=()=>{viewAnchor=(viewAnchor+1)%4;simRender();};
-$("#tbVer").onclick=()=>{verTodas=!verTodas;simRender();};
-$("#tbAzar").onclick=()=>{ // nuevo reparto al azar y reinicia la mano
-  owner={};simDealMode="aleatoria";const t=shuffle(allTiles().map(x=>key(x[0],x[1])));t.forEach((k,i)=>owner[k]=Math.floor(i/7));
-  simStarter=owner["6-6"]!==undefined?owner["6-6"]:0;startSimGame();
-};
-$("#tbPasa").onclick=()=>{ if(!GS){toast("Primero reparte: Al Azar o Reparto");return;} const m=aiBestMovesDeep(GS.hands,GS.ends,GS.current,GS.passes); if(m.length){toast(`${ROLE[GS.current]} sí tiene jugada`);return;} simPass(); };
-$("#aiOne").onclick=()=>{ if(!GS){toast("Primero reparte: Al Azar o Reparto");return;} simAIMove(); };
-$("#aiAll").onclick=()=>{ if(!GS){toast("Primero reparte: Al Azar o Reparto");return;} let guard=0;while(!GS.over&&guard<200){simAIMove(true);guard++;}simRender(); };
-
-// posiciones por rotación de vista: 0=abajo(Sur),1=der(Este),2=arriba(Norte),3=izq(Oeste)
-const POS_COMPASS=["Sur","Este","Norte","Oeste"];
-const COMPASS={0:"Sur",1:"Este",2:"Norte",3:"Oeste"}; // por defecto (vista sin girar)
-let viewAnchor=0;   // qué asiento se muestra abajo
-function posOf(seat){return (seat-viewAnchor+4)%4;}
-function backTile(portrait){return `<span class="domino back md${portrait?" vert":""}"></span>`;}
-function boardCenterHTML(cur){
-  const banner=`<div class="banner">Partida ${simDealMode}. Sale ${ROLE[simStarter]} (${POS_COMPASS[posOf(simStarter)]}).</div>`;
-  if(GS.ends===null)return banner+`<div class="muted center">Mesa vacía — sale ${ROLE[cur]}</div>`;
-  return banner+`<div class="board" id="boardChain"></div>`;
-}
-// Dibuja la cadena como un tren de dominó real: fichas tendidas y conectadas
-// extremo con extremo, los dobles cruzados (perpendiculares a la línea) y la
-// línea serpenteando en filas alternas para caber en el ancho disponible.
-// La geometría de la ficha (.domino.sm) se MIDE en el propio tablero en cada
-// pintado, para que valga con cualquier tamaño que dicte el CSS (la mesa en
-// vertical usa fichas más chicas). Los valores fijos son solo el respaldo si
-// no se puede medir (caja oculta). Las fichas solapan 1px por lado para que
-// los bordes se toquen sin doblarse; eso no depende del tamaño.
-const BT_LONG=58, BT_SHORT=34, BT_OVERLAP=2;
-function boardTileGeom(box){
-  const probe=document.createElement("span");
-  probe.style.cssText="position:absolute;visibility:hidden;pointer-events:none";
-  probe.innerHTML=tileHTML(1,2,"sm");        // acostada: ancho=larga, alto=corta
-  box.appendChild(probe);
-  const r=probe.firstElementChild.getBoundingClientRect();
-  probe.remove();
-  return {long:Math.round(r.width)||BT_LONG, short:Math.round(r.height)||BT_SHORT};
-}
-function fillBoardChain(){
-  const box=document.getElementById("boardChain");
-  if(!box) return;
-  box.innerHTML="";
-  const line=orientedLine(GS.sequence);
-  if(!line.length) return;
-  const {long:L,short:S}=boardTileGeom(box);
-  const ancho=box.clientWidth||(box.parentElement&&box.parentElement.clientWidth)||320;
-  const avail=Math.max(L+S, ancho-10);
-
-  // 1) Tiende la línea con un cursor que gira al llegar al borde. Cada ficha
-  //    avanza lo que ocupa de verdad: la larga menos el solape acostada, la
-  //    corta menos el solape el doble cruzado.
-  //    'ini' es el borde por donde arranca la fila (izquierdo si va →,
-  //    derecho si va ←), y es siempre donde terminó la fila anterior: así el
-  //    tren gira en la esquina en vez de cortarse y saltar de sitio.
-  const rows=[{dir:1,ini:0,span:0,tiles:[]}];
-  line.forEach(o=>{
-    let r=rows[rows.length-1];
-    const w=(o.dbl?S:L)-BT_OVERLAP;
-    const cupo=(r.dir===1)?(avail-r.ini):r.ini;
-    if(r.tiles.length && r.span+w+BT_OVERLAP>cupo){
-      // el giro cae en el canto exterior de la fila que se cierra
-      const fin=(r.dir===1)?(r.ini+r.span+BT_OVERLAP):(r.ini-r.span-BT_OVERLAP);
-      r={dir:-r.dir,ini:fin,span:0,tiles:[]};
-      rows.push(r);
-    }
-    r.tiles.push(o); r.span+=w;
-  });
-
-  // 2) La fila que va der→izq se dibuja con row-reverse y la ficha volteada,
-  //    para que los números sigan casando extremo con extremo al leerla.
-  rows.forEach(r=>{
-    const rtl=(r.dir===-1);
-    const span=r.span+BT_OVERLAP;
-    const izq=rtl?(r.ini-span):r.ini;
-    const el=document.createElement("div");
-    el.className="brow"+(rtl?" rtl":"");
-    el.style.width=span+"px";
-    el.style.marginLeft=(rows.length===1?(avail-span)/2:Math.max(0,izq))+"px";
-    r.tiles.forEach(o=>{
-      const a=rtl?o.b:o.a, b=rtl?o.a:o.b;
-      const jp=(key(o.a,o.b)===GS.lastKey)?" justplayed":"";
-      let marca="";
-      if(jp){const u=(GS.hist||[]).filter(h=>!h.paso).slice(-1)[0];
-        if(u&&u.pensada)marca=`<span class="pmark">${u.pensada}</span>`;}
-      el.insertAdjacentHTML("beforeend",`<span class="pwrap">${tileHTML(a,b,"sm"+(o.dbl?" vert":"")+jp)}${marca}</span>`);
-    });
-    box.appendChild(el);
-  });
-
-  // deja a la vista la última jugada si la cadena ya no cabe de una
-  const jp=box.querySelector(".justplayed");
-  if(jp) jp.scrollIntoView({block:"nearest",inline:"nearest"});
-}
-// al rotar o redimensionar cambia el ancho: hay que recalcular el serpenteo
-window.addEventListener("resize",()=>{
-  const g=document.getElementById("simGame");
-  if(GS&&!GS.over&&g&&!g.classList.contains("hidden")) fillBoardChain();
-});
-// posición de cada asiento en la mesa (según el giro): seat en la posición 'pos' = (pos+viewAnchor)%4
-function seatAtPos(pos){return (pos+viewAnchor)%4;}
-// "RI · Oeste · 7·44p" en trozos: en vertical los laterales van uno por línea
-function etiquetaBanda(...trozos){
-  return trozos.map(t=>`<span class="lt">${t}</span>`).join('<span class="ls"> · </span>');
-}
-function renderBand(id,pos,ctx){
-  const el=document.getElementById(id);if(!el)return;el.innerHTML="";
-  const seat=seatAtPos(pos);
-  const portrait=(pos===0||pos===2);          // Norte/Sur de pie; Este/Oeste acostadas
-  const isCur=(seat===ctx.cur);
-  el.classList.toggle("active",isCur);
-  const lab=document.createElement("div");lab.className="lbl";
-  lab.innerHTML=etiquetaBanda((isCur?"▸ ":"")+ROLE[seat],POS_COMPASS[pos],`${GS.hands[seat].size}·${pipsOf(GS.hands[seat])}p`);
-  const wrap=document.createElement("div");wrap.className=portrait?"hand":"handv";
-  const vis=ctx.showAll||isCur||seat===0;      // TÚ siempre visible
-  [...GS.hands[seat]].sort((a,b)=>pip(kt(b))-pip(kt(a))).forEach(k=>{
-    const t=kt(k);const d=document.createElement("div");d.className="pick";
-    if(!vis){d.innerHTML=backTile(portrait);}
-    else{
-      d.innerHTML=tileHTML(t[0],t[1],portrait?"md vert":"md")+((isCur&&k===ctx.best)?'<span class="star">⭐</span>':'')
-        +((isCur&&k===sugeridaK)?'<span class="star sug">💡</span>':'');
-      if(isCur){ if(ctx.playable[k]){ d.classList.add("playable"); d.dataset.k=k; d.dataset.sides=ctx.playable[k].join(","); d.onclick=()=>simChoose(k,ctx.playable[k]); } else if(ctx.hasPlayable) d.classList.add("dim"); }
-    }
-    wrap.appendChild(d);
-  });
-  if(pos===0){
-    el.appendChild(wrap);
-    if(enAnalisis()){const c=document.createElement("div");c.innerHTML=barraCursor();if(c.firstChild)el.appendChild(c.firstChild);}
-    if(seat===0&&marcaAhora(0)&&!enAnalisis()){const c=document.createElement("div");c.innerHTML=conmutadorPensada();el.appendChild(c.firstChild);}
-    el.appendChild(lab);
-  }else{
-    el.appendChild(lab);
-    el.appendChild(wrap);
-  }
-}
-function simIdle(){
-  ["bandN","bandS","bandW","bandE"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML="";el.classList.remove("active");});
-  const dc=document.getElementById("dcenter");if(dc)dc.innerHTML=`<div class="muted center" style="font-size:1.05rem">Elige un modo arriba para comenzar</div>`;
-  const sc=document.getElementById("dscore");if(sc)sc.innerHTML="";
-  rotulo("tbVer","Ver todas","👁");
-  clearPanel();cerrarMenu();actualizarBarra();
-}
-function simRender(){
-  actualizarBarra();
-  if(!GS){simIdle();return;}
-  if(GS.over)return;const cur=GS.current;
-  const moves=aiBestMovesDeep(GS.hands,GS.ends,cur,GS.passes);const best=moves.length?moves[0].k:null;
-  const hasPlayable=moves.length>0;
-  const playable={};moves.forEach(m=>{(playable[m.k]=playable[m.k]||[]).push(m.side);});
-  const ctx={cur,best,hasPlayable,playable,showAll:verTodas};
-  const sc=document.getElementById("dscore");if(sc)sc.innerHTML=`S-N <b>0</b> · E-O <b>0</b>`;
-  renderBand("bandN",2,ctx); renderBand("bandS",0,ctx); renderBand("bandW",3,ctx); renderBand("bandE",1,ctx);
-  const dc=document.getElementById("dcenter");if(dc)dc.innerHTML=boardCenterHTML(cur);
-  fillBoardChain();
-  rotulo("tbVer",verTodas?"Ocultar las manos":"Ver todas",verTodas?"🙈":"👁");
-  actualizarBarra();
-}
-function dpanel(html){const dp=document.getElementById("dpanel");if(!dp)return;dp.innerHTML=html;dp.style.display="block";}
-function clearPanel(){const dp=document.getElementById("dpanel");if(dp){dp.innerHTML="";dp.style.display="none";}}
-function simChoose(k,sides){
-  if(GS.ends!==null&&sides.length===2){
-    dpanel(`<div class="ovcard"><div class="center" style="margin-bottom:8px">${tileK(k)} ¿por qué punta?</div>`+
-      `<div class="btnrow grow"><button class="btn gold" data-s="I">IZQ (${GS.ends[0]})</button><button class="btn gold" data-s="D">DER (${GS.ends[1]})</button></div></div>`);
-    document.querySelectorAll("#dpanel button[data-s]").forEach(b=>b.onclick=()=>{clearPanel();simDo(k,b.dataset.s);});
-  }else simDo(k,GS.ends===null?"inicio":sides[0]);
-}
-function simDo(k,side){
-  if(enAnalisis()){
-    const t=analisis.partida.jugadas.length;
-    if(analisis.soloLectura){ ofrecerVariante(k,side); return; }
-    if(analisis.n<t){ ofrecerVariante(k,side); return; }
-    analisisSalir();                       // jugar en la ultima posicion sigue la partida
-  }
-  sugeridaK=null;simPush();const p=GS.current;
-  const pen=(p===0&&pensadaForzada)?pensadaForzada:calcularPensada(p,k,side);
-  // veredicto/comentario quedan preparados para anotar partidas; aun sin interfaz
-  GS.hist.push({jugador:p,ficha:k,punta:GS.ends===null?null:side,pensada:pen,
-                sistema:sistemaDeLaJugada(p),veredicto:null,comentario:null});
-  if(p===0){avisoPensada(k,pen);pensadaForzada=null;}
-  placeOnBoard(GS,k,side);GS.hands[p].delete(k);GS.lastKey=k;GS.passes=0;GS.log.push(`${ROLE[p]} juega ${k}${side==="I"?" → izq":side==="D"?" → der":""}${pen?" · "+pen:""}`);simNext();}
-
-/* ---------- jugar arrastrando la ficha al tablero ----------
-   Con eventos de puntero, no con el arrastre nativo de HTML: el nativo solo
-   responde al ratón y en un teléfono no pasa nada. El toque se queda como
-   estaba (el onclick de renderBand); esto solo añade el arrastre, y solo
-   cuenta como arrastre si el puntero se movió más que el umbral: un toque
-   con pulso tembloroso sigue siendo un toque. */
-const DRAG_UMBRAL=8;
-let drag=null, dragJugo=false;
-
-function dragZona(x,y){const el=document.elementFromPoint(x,y);return el?el.closest("#dcenter"):null;}
-
-// Con la ficha encajando en las dos puntas, la mitad del tablero donde la
-// sueltas decide: izquierda -> I, derecha -> D. Sin caja medible no se infiere
-// y decide el usuario en el panel de siempre.
-function dragLado(x){
-  const b=document.getElementById("boardChain")||document.getElementById("dcenter");
-  const r=b&&b.getBoundingClientRect();
-  if(!r||!r.width)return null;
-  return x<r.left+r.width/2?"I":"D";
-}
-function dragPintar(sobre,lado){
-  const dc=document.getElementById("dcenter");if(!dc)return;
-  dc.classList.toggle("dropOk",!!sobre);
-  dc.classList.toggle("dropI",!!sobre&&lado==="I");
-  dc.classList.toggle("dropD",!!sobre&&lado==="D");
-}
-
-// Quita el fantasma y los escuchadores del arrastre en curso y lo devuelve.
-function dragLimpiar(){
-  if(!drag)return null;
-  const d=drag;drag=null;
-  d.fantasma.remove();
-  d.ficha.removeEventListener("pointermove",dragMover);
-  d.ficha.removeEventListener("pointerup",dragSoltar);
-  d.ficha.removeEventListener("pointercancel",dragSoltar);
-  dragPintar(false,null);
-  return d;
-}
-
-function dragEmpezar(ev){
-  dragJugo=false;                 // un clic huérfano no sobrevive a la pulsación siguiente
-  dragLimpiar();                  // si se perdió un pointerup, no dejes el fantasma anterior colgado
-  if(!GS||GS.over)return;
-  const ficha=ev.target.closest(".pick.playable");
-  if(!ficha||ficha.dataset.k===undefined)return;
-  const k=ficha.dataset.k, t=kt(k);
-  const fantasma=document.createElement("div");
-  fantasma.className="dragghost";
-  fantasma.innerHTML=tileHTML(t[0],t[1],"md");
-  document.body.appendChild(fantasma);
-  drag={k,sides:(ficha.dataset.sides||"").split(",").filter(Boolean),ficha,fantasma,
-        x0:ev.clientX,y0:ev.clientY,movido:false};
-  dragMover(ev);
-  // Si el puntero ya no está activo (toques muy rápidos), capturar lanza; sin
-  // el try el arrastre se quedaría a medias y el fantasma pegado en pantalla.
-  try{ ficha.setPointerCapture?.(ev.pointerId); }catch(_){}
-  ficha.addEventListener("pointermove",dragMover);
-  ficha.addEventListener("pointerup",dragSoltar);
-  ficha.addEventListener("pointercancel",dragSoltar);
-}
-
-function dragMover(ev){
-  if(!drag)return;
-  if(Math.hypot(ev.clientX-drag.x0,ev.clientY-drag.y0)>DRAG_UMBRAL)drag.movido=true;
-  // La ficha se dibuja POR ENCIMA del punto de contacto: si va debajo, el
-  // pulgar la tapa y no ves lo que llevas.
-  drag.fantasma.style.transform=`translate(${ev.clientX}px, ${ev.clientY}px) translate(-50%, -150%)`;
-  const sobre=drag.movido&&!!dragZona(ev.clientX,ev.clientY);
-  dragPintar(sobre,sobre&&drag.sides.length===2?dragLado(ev.clientX):null);
-}
-
-function dragSoltar(ev){
-  const d=dragLimpiar();
-  if(!d)return;
-  const {k,sides,movido}=d;
-  if(!movido)return;                                    // fue un toque: lo juega el onclick
-  // Hubo arrastre. La captura de puntero redirige a la ficha el clic que el
-  // navegador manda al soltar, aunque sueltes en otro sitio: si no lo anulamos,
-  // su onclick jugaría la ficha igual y "soltar fuera" no devolvería nada.
-  dragJugo=true;
-  if(ev.type==="pointercancel")return;                  // gesto abortado: nada cambia
-  if(!dragZona(ev.clientX,ev.clientY))return;           // fuera del tablero: vuelve a la mano
-  if(!GS||GS.over)return;
-  if(GS.ends===null){simDo(k,"inicio");return;}
-  if(sides.length===1){simDo(k,sides[0]);return;}
-  const lado=dragLado(ev.clientX);
-  if(lado)simDo(k,lado); else simChoose(k,sides);
-}
-
-// Tras un arrastre jugado, el clic que el navegador manda después llamaría a
-// simChoose con una ficha que ya no está en la mano.
-document.addEventListener("click",ev=>{
-  if(!dragJugo)return;
-  dragJugo=false;ev.stopPropagation();ev.preventDefault();
-},true);
-document.addEventListener("pointerdown",dragEmpezar);
-
-function simPass(){
-  if(enAnalisis()){
-    const t=analisis.partida.jugadas.length;
-    if(analisis.soloLectura){ ofrecerVariante(null,null); return; }
-    if(analisis.n<t){ ofrecerVariante(null,null); return; }
-    analisisSalir();
-  }
-  sugeridaK=null;simPush();GS.hist.push({jugador:GS.current,paso:true,pensada:null,veredicto:null,comentario:null});GS.log.push(`${ROLE[GS.current]} se pasa`);GS.passes++;simNext();}
-function simAIMove(silent){
-  if(!GS||GS.over)return;const cur=GS.current;const moves=aiBestMovesDeep(GS.hands,GS.ends,cur,GS.passes);
-  if(!silent)simPush();else GS.history.push(simSnap());
-  if(moves.length){const m=moves[0];GS.hist.push({jugador:cur,ficha:m.k,punta:GS.ends===null?null:m.side,pensada:calcularPensada(cur,m.k,m.side),sistema:sistemaDeLaJugada(cur),veredicto:null,comentario:null});placeOnBoard(GS,m.k,m.side);GS.hands[cur].delete(m.k);GS.lastKey=m.k;GS.passes=0;GS.log.push(`${ROLE[cur]} juega ${m.k}${m.side==="I"?" → izq":m.side==="D"?" → der":""}${GS.hist[GS.hist.length-1].pensada?" · "+GS.hist[GS.hist.length-1].pensada:""}`);}
-  else{GS.hist.push({jugador:cur,paso:true,pensada:null,veredicto:null,comentario:null});GS.passes++;GS.log.push(`${ROLE[cur]} se pasa`);}
-  simNext(silent);
-}
-function simNext(silent){
-  const cur=GS.current;
-  if(GS.hands[cur].size===0)return simEnd("domino",cur);
-  if(GS.passes>=4)return simEnd("tranca",null);
-  GS.current=(GS.current+1)%4;if(!silent){simRender();window.scrollTo({top:0,behavior:"smooth"});}
-}
-function simEnd(type,winner){
-  GS.over=true;const res=roundScore(GS.hands,winner!==null?teamOf(winner):null,type,0,simStarter,winner);
-  let h="";
-  if(type==="domino"){const mine=teamOf(winner)===0;
-    h+=`<div class="${mine?'win':'lose'}">Domino de ${ROLE[winner]} → gana ${mine?"TU PAREJA (TÚ+CO) 🎉":"pareja rival (RD+RI)"}</div>`;
-    h+=`<div>Puntos ganados: <b>${res.points}</b> (suma de la pareja perdedora)</div>`;
-  }else{
-    if(res.tie)h+=`<div>TRANCA — empate a puntos, ronda cerrada.</div>`;
-    else{const mine=res.winTeam===0;h+=`<div class="${mine?'win':'lose'}">TRANCA → gana ${mine?"TU PAREJA (TÚ+CO) 🎉":"pareja rival (RD+RI)"} (menos puntos)</div>`;
-      h+=`<div>Puntos: TÚ+CO=${res.tpips[0]}, RD+RI=${res.tpips[1]} → ganador se anota ${res.points}</div>`;}
-  }
-  h+=`<div style="margin-top:8px" class="muted">Puntos que quedaron en cada mano:</div>`;
-  for(let p=0;p<4;p++)h+=`<div class="lab${p}" style="font-weight:700">${ROLE[p]}: ${pipsOf(GS.hands[p])} pts (${GS.hands[p].size} fichas)</div>`;
-  $("#sResultView").innerHTML=h;
-  $("#sLog").innerHTML=GS.log.map((l,i)=>`<div>${i+1}. ${l}</div>`).join("");
-  show('simResult');
-}
 
 /* ============================================================
    Guardar / recuperar "fotos" de las manos
@@ -581,79 +291,61 @@ window.addEventListener("message",e=>{
   Store.cfg={apiBase:d.apiBase,token:d.token};toast("Conectado a dominopro");
 });
 
-function askName(def){try{const n=prompt("Nombre de la foto:",def);return n===null?null:(n.trim()||def);}catch(e){return def;}}
-const copiaSistemas=()=>JSON.parse(JSON.stringify(sistemas));
-function posFromGame(){return {hands:GS.hands.map(s=>[...s]),ends:GS.ends?GS.ends.slice():null,sequence:GS.sequence.slice(),current:GS.current,passes:GS.passes,starter:simStarter,dealMode:simDealMode,sistemas:copiaSistemas(),convenio:convenioMesa,hist:(GS.hist||[]).slice()};}
-function posFromDeal(){return {hands:[0,1,2,3].map(p=>Object.keys(owner).filter(k=>owner[k]===p)),ends:null,sequence:[],current:simStarter,passes:0,starter:simStarter,dealMode:simDealMode,sistemas:copiaSistemas(),convenio:convenioMesa};}
-function nowISO(){try{return new Date().toISOString();}catch(e){return "";}}
-function buildItem(name,pos){
-  const played=28-pos.hands.reduce((n,h)=>n+h.length,0);
-  return {name,createdAt:nowISO(),position:pos,meta:{app:"domino-sim",version:1},summary:{played,starter:pos.starter}};
-}
-async function doSave(pos,defName){
-  const name=askName(defName);if(name===null)return;
-  const res=await Store.save(buildItem(name,pos));
-  toast((res.remote?"Guardado en dominopro: ":"Guardado (local): ")+name);
+/* La posicion de ahora en el formato de INTEGRATION.md. */
+function posicionPlana(){
+  const pos=posAhora(),seq=[];let st={ends:null,sequence:seq};
+  pos.hist.filter(h=>!h.paso).forEach(h=>placeOnBoard(st,h.ficha,h.punta==="I"?"I":"D"));
+  return {hands:pos.m.map(m=>m||[]),ends:pos.ends,sequence:st.sequence,current:pos.current,passes:pos.passes,
+          starter:pos.salidor,sistemas:pos.sistemas,convenio:pos.convenio,hist:pos.hist};
 }
 function itemPos(s){return s.position||s.pos;}          // compat con formato antiguo
 function itemPlayed(s){return s.summary?s.summary.played:(28-itemPos(s).hands.reduce((n,h)=>n+h.length,0));}
 function itemDate(s){try{return new Date(s.createdAt||s.ts).toLocaleString();}catch(e){return "";}}
-async function renderSaves(targetId){
-  const box=$("#"+targetId);box.innerHTML=`<div class="muted" style="margin-top:8px">Cargando…</div>`;
-  const a=await Store.list();
-  if(!a||!a.length){box.innerHTML=`<div class="muted" style="margin-top:8px">No hay manos guardadas todavía${Store.online()?" en dominopro":""}.</div>`;return;}
-  const wrap=document.createElement("div");wrap.className="saves";
-  a.forEach(s=>{
-    const it=document.createElement("div");it.className="saveitem";
-    it.innerHTML=`<span class="nm">${s.name}<br><span class="dt">${itemDate(s)} · ${itemPlayed(s)} jugadas · sale ${COMPASS[itemPos(s)?itemPos(s).starter:s.summary.starter]}</span></span>`;
-    const load=document.createElement("button");load.className="btn gold";load.textContent="Cargar";
-    load.onclick=async()=>{const full=await Store.get(s.id);const pos=full?itemPos(full):itemPos(s);if(pos)loadPosition(pos);else toast("No se pudo cargar");};
-    const del=document.createElement("button");del.className="btn red";del.textContent="🗑";
-    del.onclick=async()=>{await Store.remove(s.id);renderSaves(targetId);};
-    it.appendChild(load);it.appendChild(del);wrap.appendChild(it);
-  });
-  box.innerHTML="";box.appendChild(wrap);
+/* Posiciones sueltas: las que ya habia en este dispositivo y, si la app corre
+   dentro de DominoPro, las de alli. Las nuevas de aqui son partidas. */
+async function guardarPosicion(nombre){
+  const pos=posicionPlana();
+  const res=await Store.save({name:nombre,createdAt:ahoraISO(),position:pos,meta:{app:"domino-sim",version:1},
+    summary:{played:28-pos.hands.reduce((n,h)=>n+h.length,0),starter:pos.starter}});
+  toast((res.remote?"Guardada en DominoPro: ":"Guardada en este dispositivo: ")+nombre);
 }
-function loadPosition(pos){
-  simStarter=pos.starter;simDealMode=pos.dealMode||"guardada";
-  if(pos.sistemas)ponerSistemas(pos.sistemas);
-  if(SALIDAS.indexOf(pos.convenio)>=0)convenioMesa=pos.convenio;
-  GS={hands:pos.hands.map(a=>new Set(a)),ends:pos.ends?pos.ends.slice():null,sequence:pos.sequence.slice(),
-      current:pos.current,passes:pos.passes||0,over:false,history:[],log:[],hist:(pos.hist||[]).slice()};
-  GS.initial=simSnap();
-  clearPanel();show('simGame');simRender();toast("Mano cargada");
+async function pintaPosiciones(){
+  const a=await Store.list(),box=$("#gameSaves");
+  if(!box||!a||!a.length)return;
+  box.innerHTML=`<h3>Posiciones guardadas</h3>`+a.map((s,i)=>`<div class="item"><div>${htmlSeguro(s.name)}
+    <small>${itemDate(s)} · ${itemPlayed(s)} jugadas</small></div>
+    <button class="btn" data-foto="${i}">Abrir</button><button class="btn" data-fotodel="${i}">Borrar</button></div>`).join("");
+  box.querySelectorAll("[data-foto]").forEach(b=>b.onclick=async()=>{
+    const s=a[+b.dataset.foto],full=await Store.get(s.id),pos=itemPos(full||s);if(pos)abrirPosicion(pos,s.name);else toast("No se pudo abrir");});
+  box.querySelectorAll("[data-fotodel]").forEach(b=>b.onclick=async()=>{await Store.remove(a[+b.dataset.fotodel].id);panelPartidas("partidas");});
 }
-/* Guardar lo que haya: la posicion si se esta jugando, y si solo hay reparto,
-   el reparto. Esto ultimo lo hacia el boton "Guardar reparto" de la pantalla
-   que se retiro. */
-$("#savePos").onclick=()=>{
-  if(GS){ doSave(posFromGame(),"Foto "+itemDate({createdAt:nowISO()})); return; }
-  if(dealCompleto()){ doSave(posFromDeal(),"Reparto "+itemDate({createdAt:nowISO()})); return; }
-  toast("Primero reparte");
-};
-$("#openSaves").onclick=()=>{
-  dpanel(`<div class="ovcard"><div class="center" style="margin-bottom:6px"><b>Manos guardadas</b></div><div id="gameSaves"></div><button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button></div>`);
-  renderSaves("gameSaves");
-};
+function abrirPosicion(pos,nombre){
+  if((pos.sequence||[]).length&&!(pos.hist||[]).length){
+    toast("Esa posición es muy antigua: no guarda quién jugó cada ficha y no se puede abrir");return;}
+  const p=desdeEstado({hands:pos.hands.map(h=>new Set(h)),hist:pos.hist||[]},{salidor:pos.starter||0,
+    sistemas:pos.sistemas||sistemas,convenio:pos.convenio||convenioMesa,modo:"simulador",id:nuevoId(),titulo:nombre,fecha:ahoraISO()});
+  abrirPartida(p);
+}
 
-$("#winProb").onclick=()=>{
-  if(!GS){toast("Primero reparte: Al Azar o Reparto");return;}
-  if(GS.over){toast("La ronda ya terminó");return;}
-  dpanel(`<div class="ovcard"><div class="muted center">Calculando…</div></div>`);
+function panelProbabilidad(){
+  const pos=posAhora();
+  if(pos.fin){toast("La mano ya terminó");return;}
+  if(pos.m.some(m=>!m)){toast("No se conocen las cuatro manos");return;}
+  dpanel("Probabilidad de ganar",`<p>Calculando…</p>`);
   setTimeout(()=>{
-    const r=winProbMC(posFromGame(),2000,1.1);
+    const r=winProbMC(posicionPlana(),2000,1.1);
     const pa=Math.round(r.pA*100),pb=Math.round(r.pB*100),pt=Math.round(r.pTie*100);
-    dpanel(`<div class="ovcard"><div class="probpanel">
-      <div class="row"><b class="lab0">TÚ+CO (S-N)</b><b>${pa}%</b></div>
+    dpanel("Probabilidad de ganar",`<div class="probpanel">
+      <div class="row"><b class="lab0">Tu pareja</b><b>${pa}%</b></div>
       <div class="bar"><div class="seg" style="width:${pa}%;background:var(--pTU)"></div><div class="seg" style="width:${pb}%;background:var(--pRD)"></div><div class="seg" style="width:${pt}%;background:#666"></div></div>
-      <div class="row" style="margin-top:6px"><b class="lab1">RD+RI (E-O)</b><b>${pb}%</b></div>
+      <div class="row" style="margin-top:6px"><b class="lab1">La otra pareja</b><b>${pb}%</b></div>
       <div class="row"><span class="muted">empate (tranca)</span><span>${pt}%</span></div>
       <div class="row" style="margin-top:6px"><span class="muted">terminan en dominó</span><span>${Math.round(r.pDom*100)}%</span></div>
       <div class="row"><span class="muted">puntos medios si gana cada una</span><span>${r.avgA.toFixed(0)} / ${r.avgB.toFixed(0)}</span></div>
-      <div class="muted" style="margin-top:6px;font-size:.72rem">${r.N} simulaciones (Monte Carlo).</div>
-      </div><button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button></div>`);
+      <div class="muted" style="margin-top:6px;">${r.N} simulaciones (Monte Carlo).</div>
+      </div>`);
   },30);
-};
+}
 
 /* ---- análisis didáctico de la mano (criterios del taller) ----
    El cálculo vive en conocimiento.js (puro); aquí solo se elige qué mano se
@@ -687,14 +379,14 @@ function bloqueSalida(sal){
   const t=kt(sal.ficha);
   const col={alta:"var(--ok)",media:"var(--gold)",baja:"var(--dim)"}[sal.confianza]||"var(--dim)";
   return `<div class="probpanel" style="border:1px solid var(--gold)">
-    <div class="muted" style="font-size:.72rem;margin-bottom:4px">Salida recomendada</div>
+    <div class="muted" style="margin-bottom:4px">Salida recomendada</div>
     <div style="display:flex;align-items:center;gap:8px">
       ${tileHTML(t[0],t[1],"md")}
       <div><div style="font-weight:800">${sal.ficha} · ${sal.pensada==="SPP"?"sin pensada":"con pensada"}</div>
-        <div class="muted" style="font-size:.68rem">${sal.pensada}</div></div>
+        <div class="muted">${sal.pensada}</div></div>
     </div>
-    <div class="muted" style="font-size:.72rem;margin-top:6px">${sal.motivo}</div>
-    <div style="font-size:.7rem;margin-top:4px">Confianza: <b style="color:${col}">${sal.confianza}</b></div>
+    <div class="muted" style="margin-top:6px">${sal.motivo}</div>
+    <div style="margin-top:4px">Confianza: <b style="color:${col}">${sal.confianza}</b></div>
   </div>`;
 }
 /* Qué quiere decir cada etiqueta: la misma condición con que la pone
@@ -710,59 +402,55 @@ const TXT_ETIQUETA={
   Poderosa:"4 o más fichas de un palo",
   Equilibrada:"sin fallas y sin fuerza en ningún palo",
 };
-function panelMano(a,salida){
+function panelMano(p,a,salida){
   const fila=(izq,der)=>`<div class="row"><span class="muted">${izq}</span><span>${der}</span></div>`;
   const palos=a.porPalo.map(x=>{
     const nombre=`<b>${conMayuscula(x.nombre)}</b>`;
     if(!x.n) return `<div class="row" style="opacity:.45"><span>${nombre}</span><span>falla</span></div>`;
     const marca=x.fuerza?` · <b style="color:var(--ok)">fuerza ${x.claseFuerza==="origen"?"de origen":"adquirida"}</b>`:"";
-    const det=x.fuerza?`<div class="muted" style="font-size:.68rem;text-align:right">(${x.motivo})</div>`:"";
+    const det=x.fuerza?`<div class="muted" style="text-align:right">(${x.motivo})</div>`:"";
     return `<div class="row"><span>${nombre}</span><span>${x.n} ficha${x.n>1?"s":""}${marca}</span></div>${det}`;
   }).join("");
   const frec=a.frecuenciaPaloMasLargo
-    ? `<div class="muted" style="margin-top:4px;font-size:.72rem">Tu palo más largo: <b>${conMayuscula(a.paloMasLargo.nombre)}</b>, con ${a.paloMasLargo.n} fichas. Llevar ${a.paloMasLargo.n} de un palo es ${a.frecuenciaPaloMasLargo}.</div>` : "";
+    ? `<div class="muted" style="margin-top:4px;">Tu palo más largo: <b>${conMayuscula(a.paloMasLargo.nombre)}</b>, con ${a.paloMasLargo.n} fichas. Llevar ${a.paloMasLargo.n} de un palo es ${a.frecuenciaPaloMasLargo}.</div>` : "";
   const etiq=a.etiquetas.length
     ? a.etiquetas.map(e=>`<span class="badge" style="position:static;display:inline-block;margin:0 4px 4px 0">${e}</span>`).join("")
     : `<span class="muted">sin etiqueta del taller</span>`;
   const explica=(intro,es)=>es.length
-    ? `<div class="muted" style="font-size:.7rem;margin-top:2px">${intro} ${
+    ? `<div class="muted" style="margin-top:2px">${intro} ${
         es.map(e=>`<b>${e}</b>: ${TXT_ETIQUETA[e]}`).join(" · ")}.</div>` : "";
   const etiqTxt=explica("Según el Taller.",a.etiquetas.filter(e=>ETIQUETAS_TALLER.includes(e)))
     +explica("Criterio de la app, no del Taller.",a.etiquetas.filter(e=>!ETIQUETAS_TALLER.includes(e)));
   // Los porcentajes del taller describen la mano REPARTIDA, de 7. A media
   // partida siguen siendo útiles como referencia, pero hay que decir que ya
   // no es una mano de 7 o el panel estaría mintiendo.
-  const aviso=a.n===7?"":`<div class="muted center" style="font-size:.7rem;margin-bottom:4px">Te quedan ${a.n} fichas: los porcentajes de referencia son de manos de 7.</div>`;
-  return `<div class="ovcard alta">
-    <div class="center" style="margin-bottom:4px"><b>🔎 Tu mano (Sur)</b></div>
-    ${aviso}
+  const aviso=a.n===7?"":`<div class="muted center" style="margin-bottom:4px">Te quedan ${a.n} fichas: los porcentajes de referencia son de manos de 7.</div>`;
+  dpanel(p?"Mano: "+ROLE[p]:"Tu mano",`${aviso}
     ${fichasHTML(a.fichas)}
     ${bloqueSalida(salida)}
     <div class="probpanel">
       ${fila("Puntos",`<b>${a.puntos}</b> · mano <b>${a.categoria}</b>`)}
-      <div class="muted" style="font-size:.68rem">Baja ≤32 · Media 33–49 · Alta ≥50</div>
+      <div class="muted">Baja ≤32 · Media 33–49 · Alta ≥50</div>
       ${fila("Dobles",a.dobles.n?a.dobles.lista.join(" "):"ninguno")}
-      <div class="muted" style="font-size:.72rem">${textoDobles(a.dobles)}</div>
+      <div class="muted">${textoDobles(a.dobles)}</div>
       ${fila("Fallas",a.fallas.n?`<b>${a.fallas.n}</b> (${listaPalos(a.fallas.lista)})`:"ninguna")}
-      <div class="muted" style="font-size:.72rem">${textoFallas(a.fallas)}</div>
+      <div class="muted">${textoFallas(a.fallas)}</div>
     </div>
     <div class="probpanel">
-      <div class="muted" style="font-size:.72rem;margin-bottom:4px">Fuerza por palo${a.conJugadas?" (contra lo que queda vivo)":""}:</div>
+      <div class="muted" style="margin-bottom:4px">Fuerza por palo${a.conJugadas?" (contra lo que queda vivo)":""}:</div>
       ${palos}
       ${frec}
     </div>
-    <div class="probpanel"><div class="center">${etiq}</div>${etiqTxt}</div>
-    <button class="btn ghost cerrarfijo" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
-  </div>`;
+    <div class="probpanel"><div class="center">${etiq}</div>${etiqTxt}</div>`);
 }
-$("#tbMano").onclick=()=>{
-  if(!GS&&!dealCompleto()){toast("Primero reparte");return;}
-  const mias=GS?[...GS.hands[0]]:Object.keys(owner).filter(k=>owner[k]===0);
-  const jugadas=GS?GS.sequence:[];
-  // El consejo de salida solo tiene sentido con la mesa vacía y saliendo tú.
-  const saleSur=GS?(GS.ends===null&&GS.current===0):(simStarter===0);
-  dpanel(panelMano(analizarMano(mias,jugadas),saleSur?asesorSalida(mias):null));
-};
+/* La mano de un asiento, con las fichas que quedan vivas segun la mesa. El
+   consejo de salida solo tiene sentido con la mesa vacia y saliendo el. */
+function panelManoDe(p){
+  const pos=posAhora(),mano=pos.m[p];
+  if(!mano){toast("No se conoce esa mano");return;}
+  if(!mano.length){toast("Ya no quedan fichas en esa mano");return;}
+  panelMano(p,analizarMano(mano,pos.secuencia.map(s=>kt(s.ficha))),!pos.ends&&pos.current===p?asesorSalida(mano):null);
+}
 
 /* ---- sistemas de informacion y registro de la marca ----
    Cada asiento tiene su configuracion: {sistema, salida}.
@@ -779,123 +467,45 @@ function cfgPorDefecto(){return {sistema:"combinado",salida:null};}
    asi se llama la funcion de conocimiento.js, que tambien es global.) */
 let convenioMesa=CONVENIO_DEFECTO;
 let sistemas={0:cfgPorDefecto(),1:cfgPorDefecto(),2:cfgPorDefecto(),3:cfgPorDefecto()};
-/* No hay conmutador Clas/Mod: en combinado no se declara en que sistema va
-   cada jugada. Se juega combinado y la ambiguedad es parte del sistema; para
-   la pensada propia decide la doctrina (sistemaPorDoctrina). */
-let pensadaForzada=null;                 // Auto / CPP / SPP para tu proxima jugada
+/* sistemas y convenioMesa son los de tus manos nuevas. Los de la mano que esta
+   en la mesa viajan con ella. */
+const cfgEn=p=>configJugador(juego.partida.jugadores[Tablero.L4[p]]);
 
-function cfgDe(seat){return configJugador(sistemas[seat]);}
-/* Las partidas guardadas antes de mover el convenio a la mesa lo llevaban por
-   jugador: se hereda el del salidor y se dice, en vez de perderlo. */
-function aplicarConvenio(p){
-  const c=convenioDe(p||{});
-  convenioMesa=c.convenio;
-  if(c.heredado)toast(`Partida antigua: convenio de salida "${c.convenio}" heredado de ${c.de}`);
+/* La pensada que calcula el sistema de quien juega, o null si no marca. */
+function pensadaAuto(partida,n,j){
+  const p=j.jugador,est=estadoPara(partida,n,p);
+  if(!est)return null;
+  const cast=est.ends?est.ends[j.lado==="I"?0:1]:null,t=kt(j.ficha);
+  const s=pensadaSugerida(est,{ficha:j.ficha,punta:j.lado,castiga:cast,genera:cast===null?null:t[0]===cast?t[1]:t[0]},est.secuencia);
+  return s?s.marca:null;
 }
-function ponerSistemas(mapa){
-  [0,1,2,3].forEach(i=>{ sistemas[i]=configJugador(mapa?mapa[i]:null); });
-}
-/* marca algo este jugador? (puede marcar solo la salida, sin sistema)
-   marcaAhora mira el momento: en la salida manda la convencion, despues el
-   sistema. Asi el conmutador Auto/CPP/SPP solo sale cuando sirve de algo. */
-function marcaAlgo(seat){return cfgDe(seat).sistema!=="ninguno"||convenioMesa!=="ninguna";}
-function marcaAhora(seat){
-  return (!GS||GS.ends===null) ? convenioMesa!=="ninguna" : cfgDe(seat).sistema!=="ninguno";
-}
-// la secuencia de la mesa, que es lo que necesita la doctrina
-function secuenciaAnotada(){
-  if(!GS||!GS.hist)return [];
-  try{ return reconstruirMesa(GS.hist).secuencia; }catch(e){ return []; }
-}
-// con que sistema juega un combinado ahora mismo: lo decide la doctrina
-function vigenteDe(seat){
-  return sistemaPorDoctrina(secuenciaAnotada(),seat,sistemas[seat]).sistema;
-}
-// la jugada ya no registra sistema: no se declara
-function sistemaDeLaJugada(){ return null; }
-function jugadasEnMesa(){return (GS&&GS.sequence?GS.sequence:[]).map(t=>key(t[0],t[1]));}
-// Calcula la pensada de una jugada ANTES de ponerla en la mesa.
-function calcularPensada(p,k,side){
-  const cast=GS.ends===null?null:(side==="I"?GS.ends[0]:GS.ends[1]);
-  const t=kt(k); const gen=cast===null?null:(t[0]===cast?t[1]:t[0]);
-  return pensadaPara({ficha:k,lado:side,numeroCastigado:cast,numeroGenerado:gen,
-    mano:[...GS.hands[p]],sistema:sistemas[p],sistemaJugada:vigenteDe(p),
-    salida:convenioMesa,jugadas:jugadasEnMesa()});
+/* Salida con convenio "fuerza o calidad" cuando cada uno marcaria distinto:
+   elige el jugador. Devuelve las dos marcas, o null si no hay que elegir. */
+function salidaDudosa(partida,n,j){
+  const est=estadoPara(partida,n,j.jugador);
+  if(!est||est.ends||est.convenio!=="fuerza-o-calidad")return null;
+  const una=c=>pensadaPara({ficha:j.ficha,numeroCastigado:null,numeroGenerado:null,mano:est.miMano,salida:c});
+  const f=una("fuerza"),c=una("calidad");
+  return f===c?null:{fuerza:f,calidad:c};
 }
 const NOMBRE_SIS={clasico:"clásico",moderno:"moderno",combinado:"combinado",ninguno:"ninguno"};
 const SIS_CORTO={clasico:"clás",moderno:"mod"};
-function avisoPensada(k,pen){
-  // con "fuerza o calidad" puede no haber marca: las dos no dicen lo mismo
-  if(!pen){
-    if(GS&&GS.ends===null&&convenioMesa==="fuerza-o-calidad"){
-      const una=c=>pensadaPara({ficha:k,numeroCastigado:null,numeroGenerado:null,mano:[...GS.hands[0]],salida:c});
-      toast(`Sales sin marcar: por fuerza sería ${una("fuerza")} y por calidad ${una("calidad")}. Vuelve Atrás y elige una.`);
-    }
-    return;
-  }
-  const c=cfgDe(0), sis=vigenteDe(0);
-  const t=kt(k), doble=t[0]===t[1];
-  // la salida se explica por su convencion; el sistema no pinta nada ahi
-  if(GS&&GS.sequence&&GS.sequence.length<=1){
-    const queS=convenioMesa==="fuerza-o-calidad"?"puede informar de tu fuerza o de la calidad de tu mano"
-              :convenioMesa==="calidad"?"informa si tu mano es buena"
-                                       :"informa el acompañamiento de tu salida";
-    toast(`Jugaste ${k} ${pen}: ${queS} (convenio: ${TXT_SALIDA[convenioMesa]})`);
-    return;
-  }
-  const comoJuega=c.sistema==="combinado"?`combinado → ${NOMBRE_SIS[sis]}`:NOMBRE_SIS[sis];
-  const que=doble?"es doble"
-          :sis==="clasico"?"informa el número que castigas":"informa el número que generas";
-  toast(`Jugaste ${k} ${pen}: ${que} (${comoJuega})`);
-}
-/* ---- selectores de configuracion en el reparto ----
-   Sistema por jugador y convencion de salida de la mesa. Cada uno con su rotulo: dos
-   desplegables sin etiqueta, y los dos empezando por "ningun-", no se
-   distinguen. El texto de las opciones tambien se lee solo. */
-const TXT_SISTEMA={ninguno:"ninguno",clasico:"clásico",moderno:"moderno",combinado:"combinado"};
 const TXT_SALIDA={fuerza:"fuerza",calidad:"calidad","fuerza-o-calidad":"fuerza o calidad",ninguna:"no marca"};
-/* Un solo convenio para toda la mesa, en la pantalla de reparto. */
-function selectorConvenio(){
-  const op=SALIDAS.map(x=>`<option value="${x}"${convenioMesa===x?" selected":""}>${TXT_SALIDA[x]}</option>`).join("");
-  return `<label class="convmesa" title="Cómo se marca la salida. Es una sola para la mesa: la salida es una.">`+
-    `Convenio de salida: <select id="selConvenio">${op}</select></label>`;
+/* De que habla la marca de una jugada, segun el sistema de quien la hizo. */
+function queInforma(partida,n){
+  const j=partida.jugadas[n-1],pos=posicionEn(partida,n-1);
+  if(!j||!j.pensada)return "";
+  if(!pos.ends)return {fuerza:"Por fuerza: habla del acompañamiento de la salida.",calidad:"Por calidad: dice si la mano es buena.",
+    "fuerza-o-calidad":"Fuerza o calidad: puede hablar de una cosa o de la otra."}[pos.convenio]||"";
+  const sis=configJugador((partida.jugadores||{})[j.jugador]).sistema,s=sis==="combinado"?j.sistema||sis:sis;
+  const c=pos.ends[j.lado==="I"?0:1],t=kt(j.ficha),g=t[0]===c?t[1]:t[0];
+  if(sis==="ninguno")return "";
+  if(t[0]===t[1])return `Es un doble: habla del ${c}.`;
+  return s==="clasico"?`En clásico habla del número que castiga: el ${c}.`
+    :s==="moderno"?`En moderno habla del número que genera: el ${g}.`
+    :`Juega combinado: en clásico hablaría del ${c}, que castiga; en moderno, del ${g}, que genera.`;
 }
-document.addEventListener("change",ev=>{
-  if(!ev.target.closest("#selConvenio"))return;
-  convenioMesa=ev.target.value;
-  if(GS)simRender(); else simIdle();
-});
-/* Un solo desplegable por banda, y un solo combinado. */
-function selectorSistema(seat){
-  const c=cfgDe(seat);
-  const op=SISTEMAS.map(v=>
-    `<option value="${v}"${c.sistema===v?" selected":""}>${TXT_SISTEMA[v]}</option>`).join("");
-  return `<span class="campocfg" title="Cómo informa ${ROLE[seat]} durante la mano: clásico marca el número que castiga, moderno el que genera, combinado usa uno u otro según el momento: generalmente moderno al principio y clásico al final, sin ser regla.">`+
-    `<b class="rotcfg">Sistema</b>`+
-    `<select class="selsis" aria-label="Sistema de ${ROLE[seat]}" data-seat="${seat}" data-campo="sistema">${op}</select></span>`;
-}
-document.addEventListener("change",ev=>{
-  const sel=ev.target.closest(".selsis");
-  if(!sel)return;
-  const seat=+sel.dataset.seat;
-  const c=cfgDe(seat);
-  c.sistema=sel.value;
-  sistemas[seat]=c;
-  if(GS)simRender(); else simIdle();
-});
-/* ---- conmutador Auto / CPP / SPP junto a tu mano ---- */
-document.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-pensada]");
-  if(!b)return;
-  const v=b.dataset.pensada;
-  pensadaForzada=(v==="auto")?null:v;
-  simRender();
-});
-function conmutadorPensada(){
-  if(!marcaAhora(0))return "";
-  const uno=(v,txt)=>`<button class="tb ${((v==="auto")===(pensadaForzada===null))&&(v==="auto"||v===pensadaForzada)?"b-sug":"b-copiar"}" data-pensada="${v}" style="padding:3px 7px;font-size:.66rem">${txt}</button>`;
-  return `<div class="pensadabar">${uno("auto","Auto")}${uno("CPP","CPP")}${uno("SPP","SPP")}</div>`;
-}
+
 /* ---- lectura de pensadas para el panel de Sugerir ---- */
 // "moderno", "combinado → clásico", y en la salida tambien la convencion
 function etiquetaLectura(n){
@@ -916,13 +526,13 @@ function lineasDeduccion(n){
   const pct=x=>Math.round(x*100)+"%";
   // el doble es el unico sitio donde los dos sistemas hablan del mismo numero
   if(n.coinciden)
-    return `<div class="muted" style="font-size:.68rem">→ ${n.dice} <b>(los dos sistemas dicen lo mismo, así que es seguro)</b></div>`;
+    return `<div class="muted">→ ${n.dice} <b>(los dos sistemas dicen lo mismo, así que es seguro)</b></div>`;
   if(!n.opciones||n.opciones.length<2)
-    return `<div class="muted" style="font-size:.68rem;text-align:right">→ ${n.dice}</div>`;
+    return `<div class="muted" style="text-align:right">→ ${n.dice}</div>`;
   const como={clasico:"si va en clásico",moderno:"si va en moderno"};
   const filas=n.opciones.map(o=>
-    `<div class="muted" style="font-size:.68rem">· ${como[o.sistema]}, ${o.dice} — <b>${pct(o.peso)}</b></div>`).join("");
-  return filas+`<div class="muted" style="font-size:.66rem;font-style:italic">por el momento de la mano, lo primero es más probable</div>`;
+    `<div class="muted">· ${como[o.sistema]}, ${o.dice} — <b>${pct(o.peso)}</b></div>`).join("");
+  return filas+`<div class="muted" style="font-style:italic">por el momento de la mano, lo primero es más probable</div>`;
 }
 /* Lo que se ha deducido del sistema de cada contrario, en lenguaje de mesa.
    Es lo que hace un buen jugador y lo que un principiante no sabe hacer. */
@@ -931,7 +541,7 @@ function bloqueCreencias(cre){
   if(!cre)return "";
   const filas=Object.keys(cre).map(j=>{
     const c=cre[j];
-    if(!c||!c.jugadas)return `<div class="muted" style="font-size:.7rem">${ROLE[j]}: aún no ha jugado nada que leer.</div>`;
+    if(!c||!c.jugadas)return `<div class="muted">${ROLE[j]}: aún no ha jugado nada que leer.</div>`;
     const pct=Math.round((c.prob[c.mejor]||0)*100);
     const pl=(n,una,varias)=>n+" "+(n===1?una:varias);
     const sinPistas=!c.aciertos&&!c.fallos&&!c.sinMarca;
@@ -947,24 +557,24 @@ function bloqueCreencias(cre){
        sistemas. Decirlo es la diferencia entre leer y adivinar. */
     const sueltas=(c.notas||[]).slice(-3).map(n=>{
       if(n.pensada===null)
-        return `<div class="muted" style="font-size:.66rem">· ${n.ficha} sin marcar: eso solo lo hace quien no lleva sistema</div>`;
+        return `<div class="muted">· ${n.ficha} sin marcar: eso solo lo hace quien no lleva sistema</div>`;
       if(!n.diagnostica)
-        return `<div class="muted" style="font-size:.66rem">· ${n.ficha} ${n.pensada}: esta jugada no distingue entre sistemas</div>`;
-      return `<div class="muted" style="font-size:.66rem">· ${n.ficha} ${n.pensada}: <b>solo tiene sentido en ${NOMBRE_SIS_LARGO[n.apunta]}</b></div>`;
+        return `<div class="muted">· ${n.ficha} ${n.pensada}: esta jugada no distingue entre sistemas</div>`;
+      return `<div class="muted">· ${n.ficha} ${n.pensada}: <b>solo tiene sentido en ${NOMBRE_SIS_LARGO[n.apunta]}</b></div>`;
     }).join("");
     /* Las jugadas sin marcar tambien distinguen (y mucho): se cuentan aparte
        porque no entran en el reparto clasico/moderno. */
     const reparto=c.sinMarca&&!c.marcadas
-      ? `<div class="muted" style="font-size:.66rem">no marcar es por si solo la señal más clara</div>`
+      ? `<div class="muted">no marcar es por si solo la señal más clara</div>`
       : c.diagnosticas
-      ? `<div class="muted" style="font-size:.66rem">${c.diagnosticas} de ${c.marcadas} marcadas distinguen algo (${c.apuntanC} a clásico, ${c.apuntanM} a moderno)</div>`
-      : `<div class="muted" style="font-size:.66rem">ninguna de sus jugadas marcadas distingue todavía</div>`;
+      ? `<div class="muted">${c.diagnosticas} de ${c.marcadas} marcadas distinguen algo (${c.apuntanC} a clásico, ${c.apuntanM} a moderno)</div>`
+      : `<div class="muted">ninguna de sus jugadas marcadas distingue todavía</div>`;
     return `<div class="row"><span>${ROLE[j]} ${visto}: ${seguro} <b>${NOMBRE_SIS_LARGO[c.mejor]}</b></span>`+
       `<span class="muted">${pct}%</span></div>`+reparto+sueltas;
   }).join("");
   return `<div class="probpanel" style="margin-top:8px">
-    <div class="muted" style="font-size:.72rem;margin-bottom:4px">Qué sistema parece que llevan los contrarios:</div>${filas}
-    <div class="muted" style="font-size:.66rem;margin-top:4px">El sistema del compañero se sabe, porque se acordó antes. El de ellos hay que deducirlo viéndolos jugar.</div>
+    <div class="muted" style="margin-bottom:4px">Qué sistema parece que llevan los contrarios:</div>${filas}
+    <div class="muted" style="margin-top:4px">El sistema del compañero se sabe, porque se acordó antes. El de ellos hay que deducirlo viéndolos jugar.</div>
   </div>`;
 }
 function bloqueLecturas(lecturas){
@@ -973,10 +583,10 @@ function bloqueLecturas(lecturas){
     `<div class="row"><span>${ROLE[n.jugador]} jugó ${n.ficha} <b>${n.pensada}</b> <span class="muted">(${etiquetaLectura(n)})</span></span></div>`+
     (n.deducida
       ? lineasDeduccion(n)
-      : `<div class="muted" style="font-size:.68rem;text-align:right">→ ${n.dice}</div>`)).join("");
+      : `<div class="muted" style="text-align:right">→ ${n.dice}</div>`)).join("");
   return `<div class="probpanel" style="margin-top:8px">
-    <div class="muted" style="font-size:.72rem;margin-bottom:4px">Lectura de pensadas:</div>${filas}
-    <div class="muted" style="font-size:.66rem;margin-top:4px">CPP = con pensada previa · SPP = sin pensada previa. En clásico la marca habla del número que castiga; en moderno, del que genera. La salida por calidad habla de la mano entera, no de un palo. De quien juega combinado no se sabe con cuál va: se muestran las dos lecturas con lo que pesa cada una.</div>
+    <div class="muted" style="margin-bottom:4px">Lectura de pensadas:</div>${filas}
+    <div class="muted" style="margin-top:4px">CPP = con pensada previa · SPP = sin pensada previa. En clásico la marca habla del número que castiga; en moderno, del que genera. La salida por calidad habla de la mano entera, no de un palo. De quien juega combinado no se sabe con cuál va: se muestran las dos lecturas con lo que pesa cada una.</div>
   </div>`;
 }
 
@@ -984,26 +594,6 @@ function bloqueLecturas(lecturas){
    El consejo sale de conocimiento.js, que solo mira lo que tú sabes: tu mano,
    las puntas, quién jugó qué y quién pasó. La IA (aiBestMovesDeep) ve las
    cuatro manos, así que se muestra aparte, como contraste. */
-let sugeridaK=null;                     // ficha marcada con 💡 en tu mano
-function estadoParaSugerir(){
-  if(!GS||GS.over) return null;
-  const hist=GS.hist||[];
-  let mesa; try{ mesa=reconstruirMesa(hist); }catch(e){ return null; }
-  // la marca viaja con la jugada: reconstruirMesa no la inventa, solo la copia
-  let i=0; mesa.secuencia.forEach(sq=>{ while(i<hist.length&&hist[i].paso)i++;
-    if(i<hist.length){sq.pensada=hist[i].pensada||null;sq.sistema=hist[i].sistema||null;i++;} });
-  const primera=hist.find(h=>!h.paso);
-  // La pensada de la salida solo se sabe de verdad si saliste TÚ: de la mano
-  // ajena no puedes deducir el acompañamiento. Si no, va null (peso normal).
-  // La pensada de la salida sale del historial: la marco quien la jugo.
-  const pensada=primera?(primera.pensada||null):null;
-  return {
-    yo:GS.current, miMano:[...GS.hands[GS.current]], ends:GS.ends,
-    secuencia:mesa.secuencia, pases:mesa.pases, salidor:simStarter,
-    salida:primera?{ficha:primera.ficha,jugador:primera.jugador,pensada:pensada}:null,
-    sistemas:sistemas, convenio:convenioMesa, pasesSeguidos:GS.passes,
-  };
-}
 /* La frase completa de la jugada: ficha, punta y pensada, que en esta escuela
    son una sola decision. Devuelve "" si ese jugador no marca nada. */
 function frasePensada(s){
@@ -1020,14 +610,14 @@ const NOTA_COMBINADO="Combinado: generalmente moderno al principio y clásico al
 function bloquePensada(s){
   const frase=frasePensada(s);
   if(!frase&&s.esSalida&&convenioMesa==="fuerza-o-calidad")
-    return `<div class="probpanel" style="margin-top:8px"><div class="muted" style="font-size:.72rem;margin-bottom:4px">Con qué pensada:</div>
+    return `<div class="probpanel" style="margin-top:8px"><div class="muted" style="margin-bottom:4px">Con qué pensada:</div>
       <div style="font-size:.82rem">Por fuerza y por calidad no sale la misma marca. Elige tú, CPP o SPP.</div></div>`;
   if(!frase)return "";
   return `<div class="probpanel" style="margin-top:8px">
-    <div class="muted" style="font-size:.72rem;margin-bottom:4px">Con qué pensada:</div>
+    <div class="muted" style="margin-bottom:4px">Con qué pensada:</div>
     <div style="font-size:.82rem">${frase}</div>
-    ${s.pensada.combinado&&s.pensada.sistema?`<div class="muted" style="font-size:.68rem;margin-top:4px">${NOTA_COMBINADO}</div>`:""}
-    ${s.pensada.aviso?`<div class="muted" style="font-size:.68rem;margin-top:4px">⚠ ${s.pensada.aviso}</div>`:""}
+    ${s.pensada.combinado&&s.pensada.sistema?`<div class="muted" style="margin-top:4px">${NOTA_COMBINADO}</div>`:""}
+    ${s.pensada.aviso?`<div class="muted" style="margin-top:4px">⚠ ${s.pensada.aviso}</div>`:""}
   </div>`;
 }
 function panelSugerir(s,ia){
@@ -1037,53 +627,36 @@ function panelSugerir(s,ia){
   const razones=s.razones.map(r=>`<div class="row"><span>${r.texto}</span><span class="muted" style="white-space:nowrap">&nbsp;${r.principio}</span></div>`).join("")
     || `<div class="muted">Sin razones de peso: es la menos mala.</div>`;
   const contras=s.contras.length
-    ? `<div class="muted" style="font-size:.7rem;margin-top:4px">En contra: ${s.contras.map(r=>r.texto).join("; ")}.</div>` : "";
+    ? `<div class="muted" style="margin-top:4px">En contra: ${s.contras.map(r=>r.texto).join("; ")}.</div>` : "";
   const alts=s.alternativas.slice(0,3).map(a=>
     `<div class="row"><span>${a.ficha} <span class="muted">(${a.punta==="I"?"izq":"der"})</span></span><span>${a.puntos}</span></div>`).join("");
   const coincide=ia&&ia.k===s.recomendada.ficha;
   const bloqueIA=ia
     ? `<div class="probpanel" style="margin-top:8px">
-         <div class="muted" style="font-size:.72rem">La IA con información completa jugaría:</div>
+         <div class="muted">La IA con información completa jugaría:</div>
          <div style="font-weight:800">${ia.k} <span class="muted" style="font-weight:400">(${ia.side==="I"?"izq":ia.side==="D"?"der":"salida"})</span></div>
-         <div class="muted" style="font-size:.7rem;margin-top:2px">${coincide
+         <div class="muted" style="margin-top:2px">${coincide
              ? "✅ Coincide con el consejo."
              : "↔️ No coincide: la IA ve las cuatro manos; el consejo solo lo que tú sabes."}</div>
        </div>` : "";
-  return `<div class="ovcard alta">
-    <div class="center" style="margin-bottom:4px"><b>💡 Jugada sugerida</b></div>
+  dpanel("Jugada sugerida",`
     <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0">
       ${tileHTML(t[0],t[1],"md")}
       <div><div style="font-weight:800">${s.recomendada.ficha}</div>
-        <div class="muted" style="font-size:.7rem">por la ${punta}</div></div>
+        <div class="muted">por la ${punta}</div></div>
     </div>
     <div class="probpanel">
-      <div class="muted" style="font-size:.72rem;margin-bottom:4px">Por qué:</div>
+      <div class="muted" style="margin-bottom:4px">Por qué:</div>
       ${razones}${contras}
-      <div style="font-size:.7rem;margin-top:6px">Confianza: <b style="color:${col}">${s.confianza}</b></div>
+      <div style="margin-top:6px">Confianza: <b style="color:${col}">${s.confianza}</b></div>
     </div>
     ${bloquePensada(s)}
-    ${s.porQueNo?`<div class="muted" style="font-size:.72rem;margin-top:6px">${s.porQueNo}</div>`:""}
-    ${alts?`<div class="probpanel" style="margin-top:8px"><div class="muted" style="font-size:.72rem;margin-bottom:4px">Alternativas:</div>${alts}</div>`:""}
+    ${s.porQueNo?`<div class="muted" style="margin-top:6px">${s.porQueNo}</div>`:""}
+    ${alts?`<div class="probpanel" style="margin-top:8px"><div class="muted" style="margin-bottom:4px">Alternativas:</div>${alts}</div>`:""}
     ${bloqueLecturas(s.lecturas)}
     ${bloqueCreencias(s.creencias)}
-    ${bloqueIA}
-    <button class="btn ghost cerrarfijo" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
-  </div>`;
+    ${bloqueIA}`);
 }
-$("#tbSug").onclick=()=>{
-  if(!GS){toast("Primero reparte");return;}
-  if(GS.over){toast("La ronda ya terminó");return;}
-  if(GS.current!==0){toast(`No es tu turno (le toca a ${ROLE[GS.current]})`);return;}
-  const est=estadoParaSugerir();
-  if(!est){toast("No puedo reconstruir la mesa");return;}
-  const s=sugerirJugada(est);
-  if(!s){toast("No tienes jugada");return;}
-  const mv=aiBestMovesDeep(GS.hands,GS.ends,GS.current,GS.passes);
-  const ia=mv.length?{k:mv[0].k,side:mv[0].side}:null;
-  sugeridaK=s.recomendada.ficha;
-  simRender();
-  dpanel(panelSugerir(s,ia));
-};
 
 /* ---- simulación masiva ----
    Dos fuentes:
@@ -1096,7 +669,7 @@ $("#tbSug").onclick=()=>{
 let bulkStartMode="d6";
 let bulkSource="global";
 const BULK_T=1.1;                 // misma temperatura que el botón Prob
-function dealCompleto(){const c=[0,0,0,0];Object.values(owner).forEach(v=>c[v]++);return c.every(n=>n===7);}
+function dealCompleto(){return !!juego&&"SENO".split("").every(L=>juego.partida.manos[L]);}
 function bulkUI(){
   const deReparto=(bulkSource==="reparto");
   const row=$("#bulkStartRow"); if(row) row.style.display=deReparto?"none":"";
@@ -1104,20 +677,16 @@ function bulkUI(){
   marca($("#bulkSrcDeal"),deReparto); marca($("#bulkSrcGlobal"),!deReparto);
   const ctx=$("#bulkCtx");
   if(ctx) ctx.innerHTML=deReparto
-    ? `Sobre el <b>reparto actual</b> · sale ${ROLE[simStarter]} (${POS_COMPASS[posOf(simStarter)]})`
+    ? `Sobre el <b>reparto actual</b> · sale: ${ROLE[SEAT_DE(juego.partida.salidor)]}`
     : `Sobre <b>repartos nuevos al azar</b> en cada ronda`;
   $("#bulkOut").innerHTML="";
 }
-$("#tbBulk").onclick=()=>{
-  if(!dealCompleto()){toast("Primero reparte");return;}
-  if(simStarter===null){toast("Elige quién sale");return;}
-  bulkSource="reparto";bulkUI();show('simBulk');
-};
-$("#bulkBack").onclick=()=>{show('simGame');simRender();};
+function abrirMasiva(){clearPanel();Mesa.espera();bulkSource=dealCompleto()?"reparto":"global";bulkUI();show('simBulk');}
+$("#bulkBack").onclick=()=>{show('simGame');Mesa.ciclo();};
 /* Las dos fuentes, que antes solo se elegian segun por donde se entrara:
    el reparto de la mesa, o repartos nuevos en cada ronda. */
 function bulkFuente(cual){
-  if(cual==="reparto"&&!dealCompleto()){toast("Primero reparte");return;}
+  if(cual==="reparto"&&!dealCompleto()){toast("No se conocen las cuatro manos");return;}
   bulkSource=cual; bulkUI();
 }
 $("#bulkSrcDeal").onclick=()=>bulkFuente("reparto");
@@ -1148,14 +717,14 @@ function runBulk(N){
   const pct=x=>Math.round(x/N*100);
   const seg=(a,b,c)=>`<div class="bar"><div class="seg" style="width:${a}%;background:var(--pTU)"></div><div class="seg" style="width:${b}%;background:var(--pRD)"></div><div class="seg" style="width:${c}%;background:#666"></div></div>`;
   let h=`<div class="stat">
-    <div class="box"><div class="n">${pct(winA)}%</div><div class="l">gana TÚ+CO</div></div>
-    <div class="box"><div class="n">${pct(winB)}%</div><div class="l">gana RD+RI</div></div>
+    <div class="box"><div class="n">${pct(winA)}%</div><div class="l">gana tu pareja</div></div>
+    <div class="box"><div class="n">${pct(winB)}%</div><div class="l">gana la otra</div></div>
     <div class="box"><div class="n">${decided?Math.round(starterWin/decided*100):0}%</div><div class="l">gana la pareja que SALE</div></div>
     <div class="box"><div class="n">${pct(domino)}%</div><div class="l">terminan en dominó</div></div>
     <div class="box"><div class="n">${pct(tranca)}%</div><div class="l">terminan en tranca</div></div>
     <div class="box"><div class="n">${(ptsSum/N).toFixed(1)}</div><div class="l">puntos medios/ronda</div></div>
   </div>`;
-  h+=`<div class="muted" style="margin-top:10px">Reparto de victorias (TÚ+CO / RD+RI / empate):</div>${seg(pct(winA),pct(winB),pct(ties))}`;
+  h+=`<div class="muted" style="margin-top:10px">Reparto de victorias (tu pareja / la otra / empate):</div>${seg(pct(winA),pct(winB),pct(ties))}`;
   h+=`<div class="muted" style="margin-top:8px">Turnos medios por ronda: ${(turnsSum/N).toFixed(1)} · empates (tranca): ${pct(ties)}%</div>`;
   h+=`<div class="muted" style="margin-top:10px">Salida: ${bulkStartMode==="d6"?"sale quien tiene el 6|6":"sale un jugador al azar"}. Con reparto y estrategia simétricos, la ventaja sobre 50% mide lo que pesa <b>salir</b>.</div>`;
   $("#bulkOut").innerHTML=h;
@@ -1166,7 +735,8 @@ function runBulk(N){
 // playoutRandom no los cuenta (devuelve turns:0), ni de "gana quien sale",
 // que aquí sería siempre la misma pareja.
 function runBulkDeal(N){
-  const pos=posFromDeal();
+  const s=SEAT_DE(juego.partida.salidor);
+  const pos={hands:"SENO".split("").map(L=>juego.partida.manos[L]),ends:null,sequence:[],current:s,passes:0,starter:s};
   let winA=0,winB=0,ties=0,domino=0,tranca=0,ptsA=0,ptsB=0;
   for(let i=0;i<N;i++){
     const r=playoutRandom(pos,BULK_T);
@@ -1178,21 +748,20 @@ function runBulkDeal(N){
   const pct=x=>Math.round(x/N*100);
   const manos=[0,1,2,3].map(p=>`${ROLE[p]} ${pos.hands[p].length}`).join(" · ");
   let h=`<div class="stat">
-    <div class="box"><div class="n">${pct(winA)}%</div><div class="l">gana TÚ+CO</div></div>
-    <div class="box"><div class="n">${pct(winB)}%</div><div class="l">gana RD+RI</div></div>
+    <div class="box"><div class="n">${pct(winA)}%</div><div class="l">gana tu pareja</div></div>
+    <div class="box"><div class="n">${pct(winB)}%</div><div class="l">gana la otra</div></div>
     <div class="box"><div class="n">${pct(domino)}%</div><div class="l">terminan en dominó</div></div>
     <div class="box"><div class="n">${pct(tranca)}%</div><div class="l">terminan en tranca</div></div>
-    <div class="box"><div class="n">${winA?(ptsA/winA).toFixed(0):0}</div><div class="l">puntos si gana TÚ+CO</div></div>
-    <div class="box"><div class="n">${winB?(ptsB/winB).toFixed(0):0}</div><div class="l">puntos si gana RD+RI</div></div>
+    <div class="box"><div class="n">${winA?(ptsA/winA).toFixed(0):0}</div><div class="l">puntos si gana tu pareja</div></div>
+    <div class="box"><div class="n">${winB?(ptsB/winB).toFixed(0):0}</div><div class="l">puntos si gana la otra</div></div>
   </div>`;
-  h+=`<div class="muted" style="margin-top:10px">Reparto de victorias (TÚ+CO / RD+RI / empate):</div>`;
+  h+=`<div class="muted" style="margin-top:10px">Reparto de victorias (tu pareja / la otra / empate):</div>`;
   h+=`<div class="bar"><div class="seg" style="width:${pct(winA)}%;background:var(--pTU)"></div><div class="seg" style="width:${pct(winB)}%;background:var(--pRD)"></div><div class="seg" style="width:${pct(ties)}%;background:#666"></div></div>`;
   h+=`<div class="muted" style="margin-top:8px">Empates (tranca): ${pct(ties)}%.</div>`;
-  h+=`<div class="muted" style="margin-top:10px">Siempre la misma mano (${manos} fichas), sale ${ROLE[pos.starter]} (${POS_COMPASS[posOf(pos.starter)]}). Las ${N} rondas son formas distintas de jugarla, así que el reparto de victorias mide cuánto pesa <b>la mano</b> y cuánto el juego.</div>`;
+  h+=`<div class="muted" style="margin-top:10px">Siempre la misma mano (${manos} fichas) (sale: ${ROLE[pos.starter]}). Las ${N} rondas son formas distintas de jugarla, así que el reparto de victorias mide cuánto pesa <b>la mano</b> y cuánto el juego.</div>`;
   $("#bulkOut").innerHTML=h;
 }
-
-/* ---- partidas: copiar / pegar y biblioteca local ----
+/* ---- partidas: biblioteca local, texto y enlace ----
    La conversion vive en partida.js (puro). Aqui solo el pegamento con la UI
    y el almacen en localStorage bajo la clave partidas_v1. */
 const CLAVE_PARTIDAS="partidas_v1";
@@ -1207,11 +776,13 @@ function alPortapapeles(txt){
   }catch(e){}
   return false;
 }
-let partidaAbierta=null;          // {id,titulo,etiquetas,notas} de la que esta cargada
-
 function nuevoId(){return "p"+Date.now().toString(36)+Math.floor(performance.now()%1000).toString(36);}
 function ahoraISO(){try{return new Date().toISOString();}catch(e){return "";}}
-function tituloPorDefecto(){try{return new Date().toLocaleString();}catch(e){return "Partida";}}
+function fechaCorta(iso){
+  try{const d=new Date(iso);if(isNaN(d))return "";
+    return d.toLocaleDateString("es",{day:"numeric",month:"short"})+", "+d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}
+}
+const tituloPorDefecto=()=>"Mano del "+fechaCorta(ahoraISO());
 
 function leerBiblioteca(){
   let lista=[];
@@ -1233,256 +804,162 @@ function leerBiblioteca(){
   return lista;
 }
 function guardarBiblioteca(lista){
-  try{localStorage.setItem(CLAVE_PARTIDAS,JSON.stringify(lista));}catch(e){toast("No se pudo guardar");}
+  try{localStorage.setItem(CLAVE_PARTIDAS,JSON.stringify(lista));}catch(e){toast("No se pudo guardar: memoria llena");return false;}
+  return true;
 }
 // convierte una "foto" del formato antiguo en una partida v1
 function partidaDesdePos(pos,titulo){
-  const est={hands:(pos.hands||[]).map(a=>new Set(a)),hist:[]};
-  return desdeEstado(est,{salidor:pos.starter||0,sistemas:{0:cfgPorDefecto(),1:cfgPorDefecto(),2:cfgPorDefecto(),3:cfgPorDefecto()},
+  const est={hands:(pos.hands||[]).map(a=>new Set(a)),hist:pos.hist||[]};
+  const defecto={0:cfgPorDefecto(),1:cfgPorDefecto(),2:cfgPorDefecto(),3:cfgPorDefecto()};
+  return desdeEstado(est,{salidor:pos.starter||0,sistemas:pos.sistemas||defecto,convenio:pos.convenio,
     modo:"simulador",id:nuevoId(),titulo:titulo||"Importada",fecha:ahoraISO()});
 }
 
-/* ---- de la mesa actual a partida ---- */
-function partidaActual(extra){
-  const o=Object.assign({
-    salidor:simStarter===null?0:simStarter, sistemas:sistemas, convenio:convenioMesa, modo:"simulador",
-    id:(partidaAbierta&&partidaAbierta.id)||nuevoId(),
-    titulo:(partidaAbierta&&partidaAbierta.titulo)||"",
-    etiquetas:(partidaAbierta&&partidaAbierta.etiquetas)||[],
-    notas:(partidaAbierta&&partidaAbierta.notas)||"",
-    clasificacion:(partidaAbierta&&partidaAbierta.clasificacion)||null,
-    fecha:ahoraISO(), autor:"",
-  },extra||{});
-  if(GS) return desdeEstado(GS,o);
-  if(LS) return desdeEstado(LS,Object.assign({},o,{modo:"vivo",salidor:liveStarter===null?0:liveStarter}));
-  return null;
+const enBiblioteca=id=>id?leerBiblioteca().find(x=>x.id===id):null;
+/* Lo jugado y lo anotado, tal como esta en la biblioteca. */
+function estaGuardada(p){
+  const e=enBiblioteca(p.id);
+  return !!e&&JSON.stringify(e.partida.jugadas)===JSON.stringify(p.jugadas);
+}
+/* Escribe la partida en la biblioteca: actualiza su entrada o crea una. */
+function escribePartida(p){
+  const lista=leerBiblioteca(),i=lista.findIndex(x=>x.id===p.id);
+  const e={id:p.id,titulo:p.titulo||"(sin título)",fecha:p.fecha,etiquetas:p.etiquetas||[],modo:p.modo,
+           clasificacion:p.clasificacion||null,jugadas:p.jugadas.length,partida:JSON.parse(JSON.stringify(p))};
+  if(i>=0)lista[i]=e;else lista.push(e);
+  return guardarBiblioteca(lista);
+}
+function guardarPartida(titulo,aparte){
+  const p=juego.partida;
+  if(aparte||!p.id)p.id=nuevoId();
+  p.titulo=titulo||p.titulo||tituloPorDefecto();p.fecha=ahoraISO();
+  if(!escribePartida(p))return;
+  clearPanel();toast("Partida guardada");
 }
 
-/* ---- Copiar ---- */
-$("#tbCopiar").onclick=()=>{
-  const p=partidaActual();
-  if(!p||!p.jugadas.length){toast("No hay partida que copiar");return;}
-  const txt=aTexto(p);
-  const copiado=alPortapapeles(txt);
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📋 Texto de la partida</b></div>
-    <div class="muted" style="font-size:.72rem;margin-bottom:6px">${copiado?"Copiado al portapapeles. ":""}Si no se copió, selecciona y copia a mano:</div>
-    <textarea id="txtPartida" class="txtpartida" readonly>${txt.replace(/</g,"&lt;")}</textarea>
-    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
-  </div>`);
-  const ta=$("#txtPartida"); if(ta){ta.focus();ta.select();}
-};
+/* ---- abrir: en su ultima jugada, y en pausa ---- */
+function abrirPartida(p){
+  const v=validar(p);
+  if(!v.ok){toast("No se pudo abrir: "+v.errores[0].texto);return;}
+  p=JSON.parse(JSON.stringify(p));
+  const c=convenioDe(p);
+  if(c.heredado)p.convenio=c.convenio;      // las antiguas lo llevaban por jugador
+  p.jugadores=p.jugadores||{};if(!p.id)p.id=nuevoId();
+  "SENO".split("").forEach(L=>{p.jugadores[L]=p.jugadores[L]||{nombre:null,sistema:"combinado"};});
+  ponerJuego(p);
+  Mesa.quieta();clearPanel();
+  toast((p.titulo||"Partida")+` · ${cuantas(p.jugadas.length)}`+(c.heredado?` · convenio de salida: ${TXT_SALIDA[c.convenio]}`:""));
+}
 
-/* ---- Pegar ---- */
-$("#tbPegar").onclick=()=>{
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📥 Pegar partida</b></div>
-    <div class="muted" style="font-size:.72rem;margin-bottom:6px">Pega aquí el texto de una partida y pulsa Cargar.</div>
-    <textarea id="txtPegar" class="txtpartida" placeholder="# Partida: ..."></textarea>
-    <div id="pegarErr"></div>
-    <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn gold" id="btnCargarTexto">Cargar</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button>
-    </div></div>`);
+/* ---- texto: copiar y pegar ---- */
+function panelTexto(titulo,txt,nota,volver){
+  const copiado=alPortapapeles(txt);
+  dpanel(titulo,`<p class="muted">${nota?nota+" ":""}${copiado?"Copiado. ":""}Si no se copió, selecciónalo y cópialo a mano.</p>
+    <textarea id="txtPartida" class="txtpartida" readonly>${htmlSeguro(txt)}</textarea>
+    ${volver?'<button class="btn" id="txVolver">Volver</button>':""}`);
+  const ta=$("#txtPartida");ta.focus();ta.select();
+  if(volver)$("#txVolver").onclick=volver;
+}
+function panelPegar(){
+  dpanel("Pegar una partida",`<p class="muted">Pega aquí el texto de una partida.</p>
+    <textarea id="txtPegar" class="txtpartida" placeholder="# Partida: ..."></textarea><div id="pegarErr"></div>
+    <div class="btnrow grow"><button class="btn gold" id="btnCargarTexto">Abrir</button>
+      <button class="btn" id="txVolver">Volver</button></div>`);
+  $("#txVolver").onclick=()=>panelPartidas("partidas");
   $("#btnCargarTexto").onclick=()=>{
     const p=desdeTexto($("#txtPegar").value);
     const errs=(p._errores||[]).concat(validar(p).errores||[]);
-    if(errs.length){
-      $("#pegarErr").innerHTML=`<div class="probpanel" style="margin-top:8px">
-        <div class="muted" style="font-size:.72rem;margin-bottom:4px">No pude cargarla:</div>`+
-        errs.slice(0,6).map(e=>`<div class="row"><span>${e.texto}</span><span class="muted">${e.linea?"línea "+e.linea:""}</span></div>`).join("")+
-        `</div>`;
-      return;
-    }
-    cargarPartida(p);
+    if(!errs.length){abrirPartida(p);return;}
+    $("#pegarErr").innerHTML=`<div class="probpanel"><b>No se pudo abrir:</b>`+
+      errs.slice(0,6).map(e=>`<div class="row"><span>${htmlSeguro(e.texto)}</span><span class="muted">${e.linea?"línea "+e.linea:""}</span></div>`).join("")+`</div>`;
   };
-};
-
-/* ---- cargar una partida en la mesa, en su ultima jugada ----
-   Se reproduce jugada a jugada desde el reparto: asi la pila de deshacer
-   queda completa y Atras recorre la partida hacia atras de verdad. */
-function cargarPartida(p){
-  let est;
-  try{ est=aEstado(p); }catch(e){ toast("Partida inválida"); return; }
-  ponerSistemas(est.sistemas);
-  aplicarConvenio(p);
-  simStarter=est.salidor; simDealMode=p.modo==="vivo"?"en vivo":"guardada";
-  owner={}; ["S","E","N","O"].forEach((L,i)=>{ (p.manos[L]||[]).forEach(k=>{owner[k]=i;}); });
-
-  // arranca en el reparto, con las manos completas
-  GS={hands:["S","E","N","O"].map(L=>new Set((p.manos[L]||[]).map(k=>{const t=kt(k);return key(t[0],t[1]);}))),
-      ends:null,sequence:[],current:est.salidor,passes:0,over:false,history:[],log:[],hist:[]};
-  GS.initial=simSnap();
-
-  est.hist.forEach(h=>{
-    GS.history.push(simSnap());            // foto antes de cada jugada: eso es Atras
-    if(h.paso){
-      GS.hist.push({jugador:h.jugador,paso:true,pensada:null,veredicto:null,comentario:null});
-      GS.log.push(`${ROLE[h.jugador]} se pasa`); GS.passes++;
-    }else{
-      const lado=GS.ends===null?"inicio":(h.punta||"D");
-      GS.hist.push({jugador:h.jugador,ficha:h.ficha,punta:GS.ends===null?null:lado,
-                    pensada:h.pensada||null,veredicto:h.veredicto||null,comentario:h.comentario||null});
-      placeOnBoard(GS,h.ficha,lado);
-      GS.hands[h.jugador].delete(h.ficha);
-      GS.lastKey=h.ficha; GS.passes=0;
-      GS.log.push(`${ROLE[h.jugador]} juega ${h.ficha}${lado==="I"?" → izq":lado==="D"?" → der":""}${h.pensada?" · "+h.pensada:""}`);
-    }
-    GS.current=(h.jugador+1)%4;
-  });
-
-  partidaAbierta={id:p.id||nuevoId(),titulo:p.titulo||"",etiquetas:(p.etiquetas||[]).slice(),notas:p.notas||""};
-  if(!p.variante_de) analisis={partida:JSON.parse(JSON.stringify(p)),n:p.jugadas.length};
-  else analisis=null;              // una variante se abre para seguir jugando
-  clearPanel();show('simGame');simRender();
-  toast(`Cargada: ${p.titulo||"partida"} (${p.jugadas.length} jugadas)`+(analisis?" · modo análisis":""));
 }
 
-/* ---- biblioteca ---- */
-function guardarEnBiblioteca(comoNueva){
-  const p=partidaActual();
-  if(!p||!p.jugadas.length){toast("No hay partida que guardar");return false;}
-  const sugerido=(partidaAbierta&&partidaAbierta.titulo)||tituloPorDefecto();
-  let titulo;
-  try{ titulo=prompt("Título de la partida:",comoNueva?sugerido+" (copia)":sugerido); }catch(e){ titulo=sugerido; }
-  if(titulo===null)return false;
-  titulo=(titulo||"").trim()||sugerido;
-  const lista=leerBiblioteca();
-  const id=(!comoNueva&&partidaAbierta&&partidaAbierta.id)||nuevoId();
-  p.id=id; p.titulo=titulo; p.fecha=ahoraISO();
-  const entrada={id:id,titulo:titulo,fecha:p.fecha,etiquetas:p.etiquetas||[],modo:p.modo,
-                 jugadas:p.jugadas.length,partida:p};
-  const i=lista.findIndex(x=>x.id===id);
-  if(i>=0&&!comoNueva)lista[i]=entrada; else lista.push(entrada);
-  guardarBiblioteca(lista);
-  partidaAbierta={id:id,titulo:titulo,etiquetas:p.etiquetas||[],notas:p.notas||""};
-  toast(i>=0&&!comoNueva?"Partida actualizada":"Partida guardada");
-  return true;
-}
-
-/* ---- Nueva partida ----
-   Disponible siempre, tambien a mitad de mano y en analisis. Conserva los
-   sistemas y la convencion de salida de cada asiento: encadenar manos con la
-   misma configuracion es justo lo que uno quiere al practicar. */
-function partidaEnCurso(){
-  if(enAnalisis())return analisis.partida;
-  const p=partidaActual();
-  return (p&&p.jugadas&&p.jugadas.length)?p:null;
-}
-function estaGuardada(p){
-  const id=(partidaAbierta&&partidaAbierta.id)||p.id||null;
-  if(!id)return false;
-  const e=leerBiblioteca().find(x=>x.id===id);
-  if(!e)return false;
-  // la fecha cambia en cada llamada: se comparan las jugadas, que es lo que se pierde
-  return JSON.stringify(e.partida.jugadas)===JSON.stringify(p.jugadas);
-}
-function arrancarNueva(){
-  analisis=null; partidaAbierta=null; GS=null;
-  owner={}; simDealMode="manual"; simStarter=null;
-  pensadaForzada=null; sugeridaK=null; verTodas=false;
-  clearPanel(); simIdle(); show("simGame");
-  toast("Reparto nuevo · se conservan los sistemas");
-}
-/* Vuelve al reparto conservando las fichas ya repartidas, para retocarlo.
-   La diferencia con Nueva partida es justo esa: aquella vacia el reparto. */
-function irAlReparto(){
-  confirmarPerdida(()=>{
-    analisis=null; GS=null;
-    pensadaForzada=null; sugeridaK=null; verTodas=false;
-    clearPanel(); simIdle(); show("simGame");
-  });
-}
-function nuevaPartida(){ confirmarPerdida(arrancarNueva); }
-
-/* Si hay jugadas que no estan en la biblioteca, pregunta antes de perderlas. */
-function confirmarPerdida(seguir){
-  const p=partidaEnCurso();
-  if(!p||!p.jugadas.length||estaGuardada(p)){seguir();return;}
-  const n=p.jugadas.length;
-  dpanel(`<div class="ovcard">
-    <div class="center" style="margin-bottom:6px"><b>Hay una partida sin guardar</b></div>
-    <div class="muted" style="font-size:.74rem">Se perderá lo jugado (${n} jugada${n===1?"":"s"}). ¿Guardar antes?</div>
-    <div class="btnrow grow" style="margin-top:10px">
-      <button class="btn gold" id="npGuardar">Guardar y empezar</button>
-      <button class="btn red" id="npTirar">Empezar sin guardar</button>
-    </div>
-    <div class="btnrow grow" style="margin-top:6px">
-      <button class="btn ghost" onclick="clearPanel()">Cancelar</button>
-    </div></div>`);
-  $("#npGuardar").onclick=()=>{
-    // en analisis la partida ya vive en la biblioteca: se guardan las anotaciones
-    if(enAnalisis()){ guardarAnalisis(); seguir(); return; }
-    if(guardarEnBiblioteca(false)!==false) seguir();
-  };
-  $("#npTirar").onclick=seguir;
-}
-$("#tbNueva").onclick=nuevaPartida;
-
-function panelBiblioteca(filtros){
+/* ================= PARTIDAS: guardar, abrir y ejercicios en un solo sitio ================= */
+const PESTANAS={guardar:"Guardar",partidas:"Partidas",ejercicios:"Ejercicios"};
+function panelPartidas(cual,filtros){
   filtros=filtros||{temas:[]};
-  const todas=leerBiblioteca().map(e=>Object.assign({},e,
-    {clasificacion:e.clasificacion||(e.partida&&e.partida.clasificacion)||null}));
-  const lista=filtrar(todas,filtros);
-  const filas=lista.slice().reverse().map(e=>{
-    let f=""; try{f=new Date(e.fecha).toLocaleString();}catch(x){f=e.fecha||"";}
-    return `<div class="saveitem" style="flex-wrap:wrap">
-      <div class="nm" title="${(e.titulo||"").replace(/"/g,"'")}">${e.titulo||"(sin título)"}</div>
-      <div class="dt">${f}</div>
-      <div class="muted" style="width:100%;font-size:.68rem">${e.jugadas||0} jugadas · ${e.modo||"simulador"}${(e.etiquetas&&e.etiquetas.length)?" · "+e.etiquetas.join(", "):""}</div>
-      ${(()=>{const r=resumenClasificacion(e.clasificacion);
-        return (r.ejes||r.temas)?`<div class="muted" style="width:100%;font-size:.66rem">${r.ejes}${r.temas?" · "+r.temas:""}</div>`:"";})()}
-      <div class="btnrow" style="width:100%;margin-top:4px">
-        <button class="btn gold" data-abrir="${e.id}">Abrir</button>
-        <button class="btn ghost" data-dup="${e.id}">Duplicar</button>
-        <button class="btn ghost" data-txt="${e.id}">Copiar texto</button>
-        <button class="btn red" data-del="${e.id}">Borrar</button>
-      </div></div>`;
-  }).join("")||`<div class="muted center">Aún no hay partidas guardadas.</div>`;
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📚 Biblioteca de partidas</b></div>
-    ${barraFiltros(todas,filtros)}
-    <div class="saves" style="margin-top:6px">${filas}</div>
-    <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn ghost" id="btnGuardarAqui">Guardar la actual</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button>
-    </div></div>`);
-  conectarFiltros(todas,filtros,f=>panelBiblioteca(f));
-  $("#btnGuardarAqui").onclick=()=>{guardarEnBiblioteca(false);panelBiblioteca(filtros);};
-  const dame=id=>leerBiblioteca().find(x=>x.id===id);
-  document.querySelectorAll("#dpanel [data-abrir]").forEach(b=>b.onclick=()=>{const e=dame(b.dataset.abrir);if(e)cargarPartida(e.partida);});
-  document.querySelectorAll("#dpanel [data-dup]").forEach(b=>b.onclick=()=>{
-    const e=dame(b.dataset.dup); if(!e)return;
-    const lista=leerBiblioteca(); const c=JSON.parse(JSON.stringify(e));
-    c.id=nuevoId(); c.titulo=(c.titulo||"")+" (copia)"; c.fecha=ahoraISO(); c.partida.id=c.id; c.partida.titulo=c.titulo;
-    lista.push(c); guardarBiblioteca(lista); panelBiblioteca(); toast("Duplicada");
+  const cuerpo={guardar:htmlGuardar,partidas:htmlPartidas,ejercicios:htmlEjercicios}[cual](filtros);
+  dpanel("Partidas y ejercicios",`<div class="pest" role="group" aria-label="Secciones">${Object.keys(PESTANAS).map(k=>
+    `<button data-pest="${k}" aria-pressed="${k===cual}">${PESTANAS[k]}</button>`).join("")}</div>${cuerpo}`);
+  document.querySelectorAll("#dpanel [data-pest]").forEach(b=>b.onclick=()=>panelPartidas(b.dataset.pest));
+  ({guardar:conectaGuardar,partidas:conectaPartidas,ejercicios:conectaEjercicios}[cual])(filtros);
+}
+const panelEjercicios=filtros=>panelPartidas("ejercicios",filtros);
+
+/* la ultima ficha puesta hasta el cursor: es la que se convierte en ejercicio */
+function ultimaFicha(){
+  for(let i=juego.n;i>0;i--)if(!juego.partida.jugadas[i-1].pase)return i;
+  return 0;
+}
+const txtJugada=j=>j.pase?"pasó":j.ficha+(j.pensada?" "+j.pensada:"");
+function htmlGuardar(){
+  const p=juego.partida,t=p.jugadas.length,n=ultimaFicha(),j=n&&p.jugadas[n-1],esta=!!enBiblioteca(p.id);
+  const vuelta=previa?`<div class="item"><div>La mano anterior, sin guardar<small>${cuantas(previa.partida.jugadas.length)}</small></div><button class="btn" id="gPrevia">Volver a ella</button></div>`:"";
+  if(!t)return `<p>Todavía no se ha jugado nada en esta mano.</p>${vuelta}`;
+  return `<label class="campo">Nombre <input type="text" id="gNom" class="txtcampo" value="${htmlSeguro(p.titulo||tituloPorDefecto())}"></label>
+    <div class="item"><div>Toda la partida<small>${cuantas(t)}${juego.soloLectura?" · te la compartieron":esta?(estaGuardada(p)?" · guardada":" · con cambios sin guardar"):""}</small></div>
+      ${esta&&!juego.soloLectura?'<button class="btn" id="gAparte">Guardar aparte</button>':""}<button class="btn gold" id="gPart">Guardar</button></div>
+    ${j&&p.manos[j.jugador]?`<div class="item"><div>Solo esta jugada, como ejercicio<small>${ROLE[SEAT_DE(j.jugador)]}: ${txtJugada(j)}</small></div><button class="btn gold" id="gEj">Guardar</button></div>
+    <label class="campo">Por qué <input type="text" id="gPor" class="txtcampo" value="${htmlSeguro(j.comentario)}" placeholder="La razón, si quieres"></label>`:""}
+    ${vuelta}
+    <h3>Más de esta partida</h3>
+    <div class="btnrow"><button class="btn" id="gHist">Historial y anotaciones</button>${juego.soloLectura?"":'<button class="btn" id="gDatos">Etiquetas y notas</button>'}
+      <button class="btn" id="gEnlace">Enlace para compartir</button><button class="btn" id="gTexto">Copiar como texto</button>
+      ${Store.online()?'<button class="btn" id="gPos">Guardar la posición en DominoPro</button>':""}</div>`;
+}
+function conectaGuardar(){
+  const on=(id,f)=>{const b=$(id);if(b)b.onclick=f;},nom=()=>$("#gNom").value.trim();
+  on("#gPart",()=>juego.soloLectura?guardarCompartida(nom()):guardarPartida(nom()));
+  on("#gAparte",()=>guardarPartida(nom()===juego.partida.titulo?nom()+" (copia)":nom(),true));
+  on("#gEj",()=>{
+    const p=juego.partida,n=ultimaFicha(),propio=nom()!==(p.titulo||"")&&!/^Mano del /.test(nom());
+    const ej=crearEjercicio(p,n,{titulo:propio?nom():"",clasificacion:p.jugadas[n-1].clasificacion,explicacion:$("#gPor").value.trim()});
+    if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)]]);}
   });
-  document.querySelectorAll("#dpanel [data-txt]").forEach(b=>b.onclick=()=>{
-    const e=dame(b.dataset.txt); if(!e)return;
-    const txt=aTexto(e.partida);
-    alPortapapeles(txt);
-    dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-      <div class="center" style="margin-bottom:6px"><b>📋 ${e.titulo||"Partida"}</b></div>
-      <textarea id="txtPartida" class="txtpartida" readonly>${txt.replace(/</g,"&lt;")}</textarea>
-      <div class="btnrow grow" style="margin-top:8px">
-        <button class="btn ghost" id="volverBib">← Biblioteca</button>
-        <button class="btn ghost" onclick="clearPanel()">Cerrar</button></div></div>`);
-    const ta=$("#txtPartida"); if(ta){ta.focus();ta.select();}
-    $("#volverBib").onclick=panelBiblioteca;
+  on("#gPrevia",()=>{const v=previa;previa=null;ponerJuego(v.partida,v.n);Mesa.quieta();clearPanel();});
+  on("#gHist",panelHistorial);on("#gDatos",panelDatosPartida);on("#gEnlace",panelEnlace);
+  on("#gTexto",()=>panelTexto("Texto de la partida",aTexto(juego.partida),"",()=>panelPartidas("guardar")));
+  on("#gPos",()=>guardarPosicion(nom()||tituloPorDefecto()));
+}
+
+const conClas=()=>leerBiblioteca().map(e=>Object.assign({},e,{clasificacion:e.clasificacion||(e.partida&&e.partida.clasificacion)||null}));
+function htmlPartidas(filtros){
+  const todas=conClas(),lista=filtrar(todas,filtros);
+  return `<div class="btnrow"><button class="btn" id="pPegar">Pegar una partida</button></div>
+    ${todas.length?barraFiltros(todas,filtros):"<p>Todavía no hay partidas guardadas.</p>"}
+    ${lista.slice().reverse().map(e=>{const r=resumenClasificacion(e.clasificacion);
+      const mas=[(e.etiquetas||[]).join(", "),r.ejes,r.temas].filter(Boolean).join(" · ");
+      return `<div class="item"><div>${htmlSeguro(e.titulo||"(sin título)")}
+        <small>${[fechaCorta(e.fecha),(e.jugadas===undefined?(e.partida.jugadas||[]).length:e.jugadas)+" jugadas",e.modo==="vivo"?"en vivo":""].filter(Boolean).join(" · ")}</small>
+        ${mas?`<small>${htmlSeguro(mas)}</small>`:""}</div>
+        <button class="btn gold" data-abrir="${e.id}">Abrir</button><button class="btn" data-dup="${e.id}">Duplicar</button>
+        <button class="btn" data-txt="${e.id}">Texto</button><button class="btn" data-del="${e.id}">Borrar</button></div>`;}).join("")}
+    <div id="gameSaves"></div>`;
+}
+function conectaPartidas(filtros){
+  const otra=()=>panelPartidas("partidas",filtros);
+  const cada=(attr,f)=>document.querySelectorAll(`#dpanel [data-${attr}]`).forEach(b=>b.onclick=()=>{const e=enBiblioteca(b.dataset[attr]);if(e)f(e);});
+  $("#pPegar").onclick=panelPegar;
+  conectarFiltros(conClas(),filtros,f=>panelPartidas("partidas",f));
+  cada("abrir",e=>abrirPartida(Object.assign({id:e.id},e.partida)));
+  cada("dup",e=>{
+    const c=JSON.parse(JSON.stringify(e.partida));
+    c.id=nuevoId();c.titulo=(e.titulo||"")+" (copia)";c.fecha=ahoraISO();
+    if(escribePartida(c)){otra();toast("Duplicada");}
   });
-  document.querySelectorAll("#dpanel [data-del]").forEach(b=>b.onclick=()=>{
-    const e=dame(b.dataset.del); if(!e)return;
-    let ok=false; try{ok=confirm(`¿Borrar "${e.titulo||"la partida"}"? No se puede deshacer.`);}catch(x){ok=true;}
-    if(!ok)return;
-    guardarBiblioteca(leerBiblioteca().filter(x=>x.id!==e.id)); panelBiblioteca(); toast("Borrada");
+  cada("txt",e=>panelTexto(e.titulo||"Partida",aTexto(e.partida),"",otra));
+  cada("del",e=>{
+    guardarBiblioteca(leerBiblioteca().filter(x=>x.id!==e.id));otra();
+    toast("Borrada: "+(e.titulo||"partida"),[["Deshacer",()=>{guardarBiblioteca(leerBiblioteca().concat([e]));if($("#gameSaves"))otra();}]]);
   });
+  pintaPosiciones();
 }
 
 /* ---- datos de la partida abierta: titulo y etiquetas ---- */
 function panelDatosPartida(){
-  const a=partidaAbierta||{titulo:"",etiquetas:[],notas:""};
-  dpanel(`<div class="ovcard">
-    <div class="center" style="margin-bottom:6px"><b>🏷️ Datos de la partida</b></div>
+  const a=juego.partida;
+  dpanel("Etiquetas y notas",`
     <label class="fld">Título</label>
     <input id="pTitulo" class="txtcampo" value="${(a.titulo||"").replace(/"/g,"&quot;")}">
     <label class="fld">Etiquetas (separadas por comas)</label>
@@ -1491,116 +968,44 @@ function panelDatosPartida(){
     <textarea id="pNotas" class="txtpartida" style="height:70px">${(a.notas||"").replace(/</g,"&lt;")}</textarea>
     ${editorClasificacion(a.clasificacion,"pc","Clasificación de la partida entera")}
     <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn gold" id="pOk">Guardar datos</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button>
-    </div></div>`);
+      <button class="btn gold" id="pOk">Guardar datos</button><button class="btn" id="txVolver">Volver</button>
+    </div>`);
+  $("#txVolver").onclick=()=>panelPartidas("guardar");
   $("#pOk").onclick=()=>{
-    partidaAbierta=Object.assign({id:(partidaAbierta&&partidaAbierta.id)||nuevoId()},{
-      titulo:$("#pTitulo").value.trim(),
-      etiquetas:$("#pEtiq").value.split(",").map(x=>x.trim()).filter(Boolean),
-      notas:$("#pNotas").value,
-      clasificacion:leerEditorClasificacion("pc"),
-    });
-    // si ya estaba en la biblioteca, actualiza tambien alli
-    const lista=leerBiblioteca(); const i=lista.findIndex(x=>x.id===partidaAbierta.id);
-    if(i>=0){lista[i].titulo=partidaAbierta.titulo;lista[i].etiquetas=partidaAbierta.etiquetas;
-      lista[i].partida.titulo=partidaAbierta.titulo;lista[i].partida.etiquetas=partidaAbierta.etiquetas;
-      lista[i].partida.notas=partidaAbierta.notas;
-      lista[i].clasificacion=partidaAbierta.clasificacion||null;
-      if(partidaAbierta.clasificacion)lista[i].partida.clasificacion=partidaAbierta.clasificacion;
-      else delete lista[i].partida.clasificacion;
-      guardarBiblioteca(lista);}
-    clearPanel();toast("Datos guardados");
+    a.titulo=$("#pTitulo").value.trim();
+    a.etiquetas=$("#pEtiq").value.split(",").map(x=>x.trim()).filter(Boolean);
+    a.notas=$("#pNotas").value;
+    const c=leerEditorClasificacion("pc");if(c)a.clasificacion=c;else delete a.clasificacion;
+    if(enBiblioteca(a.id)){if(escribePartida(a))toast("Datos guardados");}
+    else toast("Anotado. Se guarda con la partida");
+    panelPartidas("guardar");
   };
 }
-
-$("#tbBiblio").onclick=panelBiblioteca;
-$("#tbDatos").onclick=panelDatosPartida;
-
-/* ---- modo analisis: cursor, anotacion y resumen ----
-   Al abrir o pegar una partida se entra en modo analisis: el cursor recorre
-   las jugadas sin borrar nada. Jugar desde una posicion que no es la ultima
-   no modifica la partida: se ofrece duplicarla truncada como variante. */
-let analisis=null;      // {partida, n} o null cuando se juega normal
-
-function enAnalisis(){return !!analisis;}
-function analisisAbrir(p,n){
-  analisis={partida:JSON.parse(JSON.stringify(p)),n:(n===undefined?p.jugadas.length:n)};
-  analisisPintar();
-}
-function analisisSalir(){analisis=null;}
-
-// monta GS con la posicion del cursor (solo para pintar y para Mano/Sugerir/Prob)
-function analisisPintar(){
-  const p=analisis.partida, pos=posicionEn(p,analisis.n);
-  ponerSistemas(pos.sistemas);
-  aplicarConvenio(analisis.partida);
-  simStarter=pos.salidor; simDealMode=p.modo==="vivo"?"en vivo":"guardada";
-  GS={hands:["S","E","N","O"].map(L=>new Set(pos.manos[L]||[])),
-      ends:null,sequence:[],current:pos.current,passes:pos.passes,over:false,
-      history:[],log:[],hist:pos.hist.slice()};
-  pos.hist.filter(h=>!h.paso).forEach(h=>{placeOnBoard(GS,h.ficha,GS.ends===null?"inicio":(h.punta||"D"));});
-  GS.lastKey=(pos.hist.filter(h=>!h.paso).slice(-1)[0]||{}).ficha||null;
-  GS.log=pos.hist.map(h=>h.paso?`${ROLE[h.jugador]} se pasa`
-    :`${ROLE[h.jugador]} juega ${h.ficha}${h.punta==="I"?" → izq":h.punta==="D"?" → der":""}${h.pensada?" · "+h.pensada:""}`);
-  GS.initial=simSnap();
-  show('simGame');simRender();
-}
-function analisisIr(n){
-  if(!analisis)return;
-  analisis.n=Math.max(0,Math.min(n,analisis.partida.jugadas.length));
-  analisisPintar();
-}
-
-/* barra del cursor, encima de tu mano */
-function barraCursor(){
-  if(!enAnalisis())return "";
-  const t=analisis.partida.jugadas.length;
-  return `<div class="cursorbar">
-    <button class="tb b-rew" data-cur="0">⏮</button>
-    <button class="tb b-back" data-cur="${analisis.n-1}">◀</button>
-    <span class="curnum">jugada <b>${analisis.n}</b> de ${t}</span>
-    <button class="tb b-back" data-cur="${analisis.n+1}">▶</button>
-    <button class="tb b-rew" data-cur="${t}">⏭</button>
-    <button class="tb b-copiar" id="curHist">📜 Historial</button>
-    ${analisis.soloLectura?'<button class="tb b-user" id="curComp">🔒 compartida</button>':""}
-  </div>`;
-}
-document.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-cur]");
-  if(b){analisisIr(+b.dataset.cur);return;}
-  if(ev.target.closest("#curHist")){panelHistorial();return;}
-  if(ev.target.closest("#curComp")){panelCompartida();return;}
-});
-
 /* ---- historial navegable y anotable ---- */
 const ICONO={correcta:"✓",dudosa:"?",error:"✗"};
 function panelHistorial(){
-  if(!enAnalisis()){toast("Solo en modo análisis");return;}
-  const p=analisis.partida;
+  const p=juego.partida;
   const filas=p.jugadas.map(j=>{
     const marca=j.veredicto?`<b class="vd v-${j.veredicto}">${ICONO[j.veredicto]}</b>`:"";
     const com=j.comentario?`<span title="${j.comentario.replace(/"/g,"'")}">💬</span>`:"";
     const txt=j.pase?"pasa":`${j.ficha}${j.lado?" "+(j.lado==="I"?"izq":"der"):""}${j.pensada?" · "+j.pensada+(j.sistema?`<span class="muted"> (${SIS_CORTO[j.sistema]})</span>`:""):""}`;
-    return `<div class="row histrow${analisis.n===j.n?" aqui":""}" data-jug="${j.n}">
-      <span>${j.n}. <b>${j.jugador}</b> ${txt}</span><span>${marca} ${com}</span></div>`;
+    return `<button class="histrow${juego.n===j.n?" aqui":""}" data-jug="${j.n}">
+      <span>${j.n}. <b>${ROLE[SEAT_DE(j.jugador)]}</b> ${txt}</span><span>${marca} ${com}</span></button>`;
   }).join("");
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📜 Historial</b></div>
-    <div class="muted" style="font-size:.7rem;margin-bottom:4px">Toca una jugada para ir a ella y anotarla.</div>
+  dpanel("Historial",`
+    <div class="muted" style="margin-bottom:4px">Toca una jugada para ir a ella y anotarla.</div>
     <div class="probpanel">${filas||'<div class="muted">Sin jugadas.</div>'}</div>
     <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn ghost" id="verResumen">📊 Resumen</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button></div></div>`);
+      <button class="btn ghost" id="verResumen">Resumen</button></div>`);
   document.querySelectorAll("#dpanel [data-jug]").forEach(el=>el.onclick=()=>{
-    analisisIr(+el.dataset.jug); panelJugada(+el.dataset.jug);
+    irAJugada(+el.dataset.jug); panelJugada(+el.dataset.jug);
   });
   $("#verResumen").onclick=panelResumen;
 }
 
 /* ficha de anotacion de una jugada */
 function panelJugada(n){
-  const p=analisis.partida, j=p.jugadas[n-1];
+  const p=juego.partida, j=p.jugadas[n-1];
   if(!j){clearPanel();return;}
   const seat=SEAT_DE(j.jugador);
   // que habria sugerido el propio jugador, con lo que el sabia
@@ -1635,20 +1040,19 @@ function panelJugada(n){
   const sisJ=esComb?(j.sistema||null):null;
   const botSis=(v,txt)=>`<button class="btn ${sisJ===v?"gold":"ghost"}" data-sis="${v}">${txt}</button>`;
   const bloqueSis=!esComb?"":`<div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem;margin-bottom:4px">Sistema de esta jugada (${j.jugador} juega combinado):</div>
-      ${analisis.soloLectura
+      <div class="muted" style="margin-bottom:4px">Sistema de esta jugada (${ROLE[seat]} juega combinado):</div>
+      ${juego.soloLectura
         ? `<div class="row"><span>combinado${sisJ?` → <b>${NOMBRE_SIS[sisJ]}</b>`:""}</span><span class="muted">${sisJ?"anotado":"sin anotar con cuál"}</span></div>`
         : `<div class="btnrow grow">${botSis("clasico","Clásico")}${botSis("moderno","Moderno")}</div>`}
     </div>`;
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:4px"><b>Jugada ${n} · ${j.jugador}</b></div>
+  dpanel(`Jugada ${n} · ${ROLE[seat]}`,`
     <div class="center" style="margin-bottom:6px">${j.pase?'<span class="muted">pasa</span>'
-      :tileHTML(kt(j.ficha)[0],kt(j.ficha)[1],"md")+`<div class="muted" style="font-size:.7rem">${j.lado==="I"?"por la izquierda":j.lado==="D"?"por la derecha":"salida"}${j.pensada?" · "+j.pensada:""}</div>`}</div>
+      :tileHTML(kt(j.ficha)[0],kt(j.ficha)[1],"md")+`<div class="muted">${j.lado==="I"?"por la izquierda":j.lado==="D"?"por la derecha":"salida"}${j.pensada?" · "+j.pensada:""}</div>`}</div>
     <div class="probpanel">
-      ${analisis.soloLectura
+      ${juego.soloLectura
         ? `<div class="row"><span class="muted">Veredicto</span><span>${j.veredicto?ICONO[j.veredicto]+" "+j.veredicto:"sin veredicto"}</span></div>`+
-          (j.comentario?`<div class="muted" style="font-size:.72rem;margin-top:4px">“${j.comentario.replace(/</g,"&lt;")}”</div>`:"")
-        : `<div class="muted" style="font-size:.72rem;margin-bottom:4px">Veredicto (lo pones tú):</div>
+          (j.comentario?`<div class="muted" style="margin-top:4px">“${j.comentario.replace(/</g,"&lt;")}”</div>`:"")
+        : `<div class="muted" style="margin-bottom:4px">Veredicto (lo pones tú):</div>
       <div class="btnrow grow">${bot("correcta","✓ correcta")}${bot("dudosa","? dudosa")}${bot("error","✗ error")}</div>
       <div class="btnrow grow" style="margin-top:6px">${bot(null,"sin veredicto")}</div>
       <label class="fld">Comentario</label>
@@ -1656,96 +1060,72 @@ function panelJugada(n){
     </div>
     ${bloqueSis}
     <div class="probpanel" style="margin-top:8px">
-      ${analisis.soloLectura
+      ${juego.soloLectura
         ? (()=>{const r=resumenClasificacion(j.clasificacion);
-                return `<div class="muted" style="font-size:.72rem">Clasificación</div>`+
-                  `<div style="font-size:.76rem">${r.ejes||"sin clasificar"}${r.temas?" · "+r.temas:""}</div>`;})()
+                return `<div class="muted">Clasificación</div>`+
+                  `<div>${r.ejes||"sin clasificar"}${r.temas?" · "+r.temas:""}</div>`;})()
         : editorClasificacion(clasJugada,"jc","Clasificación de esta jugada (se sugiere lo deducible; cámbialo)")}
     </div>
     <div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem;margin-bottom:4px">Sugerir aquí (solo con lo que ${j.jugador} sabía):</div>
+      <div class="muted" style="margin-bottom:4px">Sugerir aquí (solo con lo que se sabía desde ese asiento):</div>
       ${!est?'<div class="muted">No se conoce su mano.</div>'
         :!sug?'<div class="muted">Sin jugada posible.</div>'
         :`<div class="row"><span><b>${sug.recomendada.ficha}</b> ${sug.recomendada.punta==="I"?"izq":sug.recomendada.punta==="D"?"der":"salida"}</span><span class="muted">${sug.confianza}</span></div>`+
-          sug.razones.map(r=>`<div class="muted" style="font-size:.7rem">· ${r.texto} <i>${r.principio}</i></div>`).join("")}
-      ${difiere?`<div class="difiere">Sugerir habría jugado <b>${sug.recomendada.ficha}</b> por la ${sug.recomendada.punta==="I"?"izquierda":"derecha"} · tú jugaste ${jugado}</div>`:""}
+          sug.razones.map(r=>`<div class="muted">· ${r.texto} <i>${r.principio}</i></div>`).join("")}
+      ${difiere?`<div class="difiere">Sugerir habría jugado <b>${sug.recomendada.ficha}</b> por la ${sug.recomendada.punta==="I"?"izquierda":"derecha"} · se jugó ${jugado}</div>`:""}
     </div>
     ${ia?`<div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">IA aquí (ve las cuatro manos):</div>
+      <div class="muted">IA aquí (ve las cuatro manos):</div>
       <div><b>${ia.k}</b> <span class="muted">${ia.side==="I"?"izq":ia.side==="D"?"der":"salida"}</span>${ia.k===jugado?' <span class="muted">— coincide</span>':""}</div>
-    </div>`:(completas?"":`<div class="muted" style="font-size:.7rem;margin-top:6px">IA aquí no disponible: no se conocen las cuatro manos.</div>`)}
+    </div>`:(completas?"":`<div class="muted" style="margin-top:6px">IA aquí no disponible: no se conocen las cuatro manos.</div>`)}
     <div class="btnrow grow" style="margin-top:8px">
-      ${analisis.soloLectura?"":'<button class="btn gold" id="jGuardar">Guardar anotación</button>'}
-      <button class="btn ghost" id="jVolver">← Historial</button>
+      ${juego.soloLectura?"":'<button class="btn gold" id="jGuardar">Guardar anotación</button>'}
+      <button class="btn ghost" id="jVolver">Volver al historial</button>
     </div>
     <div class="btnrow grow" style="margin-top:6px">
-      <button class="btn blue" id="jProbar">🔀 Probar desde aquí</button>
-      ${j.pase?"":'<button class="btn ghost" id="jEjercicio">\u{1F393} Convertir en ejercicio</button>'}
-    </div></div>`);
+      <button class="btn blue" id="jProbar">Probar desde aquí</button>
+      ${j.pase?"":'<button class="btn ghost" id="jEjercicio">Convertir en ejercicio</button>'}
+    </div>`);
+  // nada de lo que se escribe aqui se pierde al cerrar con ESC
+  const alMomento=()=>{if(enBiblioteca(p.id))escribePartida(p);};
+  const cj=$("#jComent"); if(cj) cj.oninput=()=>{j.comentario=cj.value;alMomento();};
   document.querySelectorAll("#dpanel [data-vd]").forEach(b=>b.onclick=()=>{
-    j.veredicto=b.dataset.vd||null; panelJugada(n);
+    j.veredicto=b.dataset.vd||null; alMomento(); panelJugada(n);
   });
   document.querySelectorAll("#dpanel [data-sis]").forEach(b=>b.onclick=()=>{
-    if($("#jComent")) j.comentario=$("#jComent").value;
-    j.sistema=b.dataset.sis; analisisPintar(); panelJugada(n);
+    j.sistema=b.dataset.sis; alMomento(); Mesa.pinta(); panelJugada(n);
   });
   const gb=$("#jGuardar"); if(gb) gb.onclick=()=>{
     j.comentario=$("#jComent").value;
     const c=leerEditorClasificacion("jc"); if(c)j.clasificacion=c; else delete j.clasificacion;
-    guardarAnalisis(); panelHistorial();
+    guardarAnotacion(); panelHistorial();
   };
   const eb=$("#jEjercicio"); if(eb) eb.onclick=()=>{
     if($("#jComent")) j.comentario=$("#jComent").value;
     const c=leerEditorClasificacion("jc"); if(c)j.clasificacion=c;
-    crearEjercicio(analisis.partida,n,{clasificacion:c,explicacion:j.comentario||""});
+    const ej=crearEjercicio(juego.partida,n,{clasificacion:c,explicacion:j.comentario||""});
+    if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)]]);}
   };
   $("#jVolver").onclick=()=>{ if($("#jComent")) j.comentario=$("#jComent").value; panelHistorial(); };
   $("#jProbar").onclick=()=>probarDesdeAqui(n);
 }
-function SEAT_DE(L){return {S:0,E:1,N:2,O:3}[L];}
 
-/* persistencia de las anotaciones en la entrada de la biblioteca */
-function guardarAnalisis(){
-  if(!analisis)return;
-  const lista=leerBiblioteca(), i=lista.findIndex(x=>x.id===analisis.partida.id);
-  if(i<0)return;
-  lista[i].partida=JSON.parse(JSON.stringify(analisis.partida));
-  guardarBiblioteca(lista); toast("Anotación guardada");
+/* Las anotaciones se guardan solas si la partida ya esta en la biblioteca. */
+function guardarAnotacion(){
+  if(!enBiblioteca(juego.partida.id)){toast("Anotado. Se guarda con la partida");return;}
+  if(escribePartida(juego.partida))toast("Anotación guardada");
 }
 
-/* jugar desde una posicion intermedia no altera la partida guardada */
-function ofrecerVariante(k,side){
-  const n=analisis.n, t=analisis.partida.jugadas.length;
-  dpanel(`<div class="ovcard">
-    <div class="center" style="margin-bottom:6px"><b>${analisis.soloLectura?"Partida compartida (solo lectura)":"Estás en la jugada "+n+" de "+t}</b></div>
-    <div class="muted" style="font-size:.74rem">${analisis.soloLectura?"No se puede jugar ni anotar sobre una partida que te han compartido.":"Retroceder no borra nada: la partida guardada se queda como está."}
-      Si quieres seguir por otro camino desde aquí, se crea una variante aparte.</div>
-    <div class="btnrow grow" style="margin-top:10px">
-      <button class="btn gold" id="varSi">🔀 Probar desde aquí</button>
-      <button class="btn ghost" id="varFin">⏭ Ir al final</button>
-    </div>
-    <div class="btnrow grow" style="margin-top:6px"><button class="btn ghost" onclick="clearPanel()">Cancelar</button></div>
-  </div>`);
-  $("#varSi").onclick=()=>{ probarDesdeAqui(n); if(k)simDo(k,side); };
-  $("#varFin").onclick=()=>{ analisisIr(t); clearPanel(); };
-}
-
-/* ---- probar desde aqui ---- */
+/* ---- probar desde aqui: una copia hasta esa jugada, que se guarda si quieres ---- */
 function probarDesdeAqui(n){
-  const v=truncar(analisis.partida,n,{id:nuevoId(),fecha:ahoraISO()});
-  const lista=leerBiblioteca();
-  lista.push({id:v.id,titulo:v.titulo,fecha:v.fecha,etiquetas:v.etiquetas||[],
-              modo:v.modo,jugadas:v.jugadas.length,partida:v});
-  guardarBiblioteca(lista);
-  analisisSalir();
-  cargarPartida(v);
-  toast("Variante creada desde la jugada "+n);
+  ponerJuego(truncar(juego.partida,n,{id:nuevoId(),fecha:ahoraISO()}));
+  Mesa.quieta();clearPanel();
+  toast("Sigues desde la jugada "+n+". La otra partida no cambia.");
 }
 
 /* ---- resumen del analisis ---- */
 function panelResumen(){
-  if(!enAnalisis()){toast("Solo en modo análisis");return;}
-  const p=analisis.partida;
+  const p=juego.partida;
   const cuenta={}; ["S","E","N","O"].forEach(L=>cuenta[L]={correcta:0,dudosa:0,error:0,total:0});
   const difs=[];
   p.jugadas.forEach(j=>{
@@ -1757,22 +1137,20 @@ function panelResumen(){
       difs.push({n:j.n,jugador:j.jugador,jugado:j.ficha,sugerido:s.recomendada.ficha,
                  punta:s.recomendada.punta,veredicto:j.veredicto||null});
   });
-  const filas=["S","E","N","O"].map(L=>`<div class="row"><span><b>${L}</b> <span class="muted">(${cuenta[L].total})</span></span>
+  const filas=["S","E","N","O"].map(L=>`<div class="row"><span><b>${ROLE[SEAT_DE(L)]}</b> <span class="muted">(${cuenta[L].total})</span></span>
     <span><b class="v-correcta">✓ ${cuenta[L].correcta}</b> · <b class="v-dudosa">? ${cuenta[L].dudosa}</b> · <b class="v-error">✗ ${cuenta[L].error}</b></span></div>`).join("");
-  const listaDif=difs.length?difs.map(d=>`<div class="row" data-jug="${d.n}"><span>${d.n}. <b>${d.jugador}</b> jugó ${d.jugado}</span><span class="muted">Sugerir: ${d.sugerido} ${d.punta==="I"?"izq":"der"}</span></div>`).join("")
+  const listaDif=difs.length?difs.map(d=>`<button class="histrow" data-jug="${d.n}"><span>${d.n}. <b>${ROLE[SEAT_DE(d.jugador)]}</b> jugó ${d.jugado}</span><span class="muted">Sugerir: ${d.sugerido} ${d.punta==="I"?"izq":"der"}</span></button>`).join("")
     :`<div class="muted">Ninguna: coincide en todas (o no se conocen las manos).</div>`;
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📊 Resumen del análisis</b></div>
-    <div class="probpanel"><div class="muted" style="font-size:.72rem;margin-bottom:4px">Veredictos por jugador:</div>${filas}</div>
+  dpanel("Resumen del análisis",`
+    <div class="probpanel"><div class="muted" style="margin-bottom:4px">Veredictos por jugador:</div>${filas}</div>
     <div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem;margin-bottom:4px">Difieren de Sugerir (${difs.length}):</div>${listaDif}</div>
+      <div class="muted" style="margin-bottom:4px">Difieren de Sugerir (${difs.length}):</div>${listaDif}</div>
     <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn blue" id="expPos">📤 Exportar posiciones</button>
-      <button class="btn ghost" id="resVolver">← Historial</button></div>
-    <div class="btnrow grow" style="margin-top:6px"><button class="btn ghost" onclick="clearPanel()">Cerrar</button></div>
-    </div>`);
+      <button class="btn blue" id="expPos">Exportar posiciones</button>
+      <button class="btn ghost" id="resVolver">Volver al historial</button></div>
+    `);
   document.querySelectorAll("#dpanel [data-jug]").forEach(el=>el.onclick=()=>{
-    analisisIr(+el.dataset.jug); panelJugada(+el.dataset.jug);});
+    irAJugada(+el.dataset.jug); panelJugada(+el.dataset.jug);});
   $("#resVolver").onclick=panelHistorial;
   $("#expPos").onclick=()=>exportarPosiciones(p);
 }
@@ -1795,13 +1173,11 @@ function exportarPosiciones(p){
   });
   const txt=JSON.stringify(out,null,2);
   alPortapapeles(txt);
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>📤 Posiciones anotadas (${out.length})</b></div>
-    <div class="muted" style="font-size:.7rem;margin-bottom:6px">JSON con el estado legítimo de cada jugada anotada, lo jugado, lo sugerido y tu veredicto.</div>
+  dpanel(`Posiciones anotadas (${out.length})`,`
+    <div class="muted" style="margin-bottom:6px">JSON con el estado legítimo de cada jugada anotada, lo jugado, lo sugerido y tu veredicto.</div>
     <textarea id="txtPartida" class="txtpartida" readonly>${txt.replace(/</g,"&lt;")}</textarea>
     <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn ghost" id="expVolver">← Resumen</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button></div></div>`);
+      <button class="btn ghost" id="expVolver">Volver al resumen</button></div>`);
   const ta=$("#txtPartida"); if(ta){ta.focus();ta.select();}
   $("#expVolver").onclick=panelResumen;
 }
@@ -1812,18 +1188,16 @@ function exportarPosiciones(p){
 
 function kb(n){return (n/1024).toFixed(1).replace(".",",")+" KB";}
 
-$("#tbEnlace").onclick=async()=>{
-  const p=enAnalisis()?analisis.partida:partidaActual();
-  if(!p||!p.jugadas.length){toast("No hay partida que compartir");return;}
-  dpanel(`<div class="ovcard"><div class="muted center">Preparando el enlace…</div></div>`);
+async function panelEnlace(){
+  const p=juego.partida;
+  dpanel("Enlace de la partida",`<p>Preparando el enlace…</p>`);
   let r;
   try{ r=await publicar(p); }catch(e){ toast("No pude generar el enlace"); clearPanel(); return; }
   if(r.ok){ mostrarEnlace(r); return; }
   // demasiado largo: nunca devolvemos en silencio una URL que el navegador corte
   const sinCom=await publicar(p,{sinComentarios:true});
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>🔗 El enlace no cabe</b></div>
-    <div class="muted" style="font-size:.74rem">Ocupa ${r.tamano} caracteres y el límite seguro son ${r.limite}.
+  dpanel("El enlace no cabe",`
+    <div class="muted">Ocupa ${r.tamano} caracteres y el límite seguro son ${r.limite}.
       Algunos navegadores lo cortarían sin avisar, así que no te lo doy tal cual.</div>
     <div class="btnrow grow" style="margin-top:10px">
       <button class="btn gold" id="enSinCom">Sin comentarios de jugada (${sinCom.tamano} car.)</button>
@@ -1831,27 +1205,25 @@ $("#tbEnlace").onclick=async()=>{
     <div class="btnrow grow" style="margin-top:6px">
       <button class="btn blue" id="enTexto">Compartir el texto en su lugar</button>
       <button class="btn ghost" onclick="clearPanel()">Cancelar</button>
-    </div></div>`);
+    </div>`);
   $("#enSinCom").onclick=()=>{
     if(!sinCom.ok){toast("Sigue sin caber: comparte el texto");return;}
     mostrarEnlace(sinCom,"Sin los comentarios de jugada.");
   };
-  $("#enTexto").onclick=()=>{clearPanel();$("#tbCopiar").click();};
-};
+  $("#enTexto").onclick=()=>panelTexto("Texto de la partida",aTexto(p));
+}
 
 function mostrarEnlace(r,nota){
   const copiado=alPortapapeles(r.url);
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>🔗 Enlace de la partida</b></div>
-    <div class="muted" style="font-size:.72rem;margin-bottom:6px">
+  dpanel("Enlace de la partida",`
+    <div class="muted" style="margin-bottom:6px">
       ${copiado?"Copiado al portapapeles. ":""}Si no se copió, selecciona y copia a mano:</div>
     <textarea id="txtPartida" class="txtpartida" style="min-height:110px" readonly>${r.url}</textarea>
     <div class="row" style="margin-top:6px"><span class="muted">Tamaño</span>
       <span>${kb(r.tamano)} de ${kb(r.limite)}</span></div>
-    ${nota?`<div class="muted" style="font-size:.7rem">${nota}</div>`:""}
-    <div class="muted" style="font-size:.68rem;margin-top:6px">La partida viaja dentro del enlace, en la parte que el navegador no manda a ningún servidor.</div>
-    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Cerrar</button>
-  </div>`);
+    ${nota?`<div class="muted">${nota}</div>`:""}
+    <div class="muted" style="margin-top:6px">La partida viaja dentro del enlace, en la parte que el navegador no manda a ningún servidor.</div>
+  `);
   const ta=$("#txtPartida"); if(ta){ta.focus();ta.select();}
 }
 
@@ -1862,12 +1234,11 @@ async function abrirDesdeEnlace(){
   let p;
   try{ p=await abrir(h); }
   catch(e){
-    dpanel(`<div class="ovcard">
-      <div class="center" style="margin-bottom:6px"><b>No pude abrir el enlace</b></div>
-      <div class="muted" style="font-size:.74rem">${(e.message||"Enlace no válido").replace(/</g,"&lt;")}</div>
-      <div class="muted" style="font-size:.7rem;margin-top:6px">Puede haberse cortado al copiarlo. Pide que te lo manden otra vez, o usa 📥 Pegar con el texto de la partida.</div>
+    dpanel("No pude abrir el enlace",`
+      <div class="muted">${(e.message||"Enlace no válido").replace(/</g,"&lt;")}</div>
+      <div class="muted" style="margin-top:6px">Puede haberse cortado al copiarlo. Pide que te lo manden otra vez, o usa «Pegar una partida» con el texto de la partida.</div>
       <button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearPanel()">Seguir a la mesa</button>
-    </div>`);
+    `);
     return false;                       // la app arranca normal igualmente
   }
   compartidaAbrir(p);
@@ -1875,232 +1246,57 @@ async function abrirDesdeEnlace(){
 }
 
 function compartidaAbrir(p){
-  partidaAbierta={id:p.id||nuevoId(),titulo:p.titulo||"",etiquetas:(p.etiquetas||[]).slice(),notas:p.notas||""};
-  analisis={partida:JSON.parse(JSON.stringify(p)),n:p.jugadas.length,soloLectura:true};
-  analisisPintar();
+  abrirPartida(p);
+  if(juego.partida.id!==p.id&&p.id)return;      // no era valida: ya se aviso
+  juego.soloLectura=true;
   panelCompartida();
 }
 
 function panelCompartida(){
-  const p=analisis.partida;
+  const p=juego.partida;
   let f=""; try{f=p.fecha?new Date(p.fecha).toLocaleString():"";}catch(e){f=p.fecha||"";}
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="solectura">Partida compartida · solo lectura</div>
+  dpanel("Partida compartida",`
     <div class="center" style="margin:6px 0 2px"><b>${(p.titulo||"(sin título)").replace(/</g,"&lt;")}</b></div>
-    <div class="muted center" style="font-size:.72rem">${p.autor?p.autor+" · ":""}${f}${p.etiquetas&&p.etiquetas.length?" · "+p.etiquetas.join(", "):""}</div>
-    <div class="muted center" style="font-size:.7rem;margin-top:4px">${p.jugadas.length} jugadas · ${p.modo||"simulador"}</div>
-    ${p.notas?`<div class="probpanel" style="margin-top:8px"><div class="muted" style="font-size:.72rem">${p.notas.replace(/</g,"&lt;")}</div></div>`:""}
-    <div class="muted" style="font-size:.7rem;margin-top:8px">Puedes recorrerla con el cursor y usar 🔎 Mano, 💡 Sugerir, Prob y el resumen. Para anotarla o seguir jugando, guárdala o haz una variante.</div>
+    <div class="muted center">${p.autor?p.autor+" · ":""}${f}${p.etiquetas&&p.etiquetas.length?" · "+p.etiquetas.join(", "):""}</div>
+    <div class="muted center" style="margin-top:4px">${cuantas(p.jugadas.length)} · ${p.modo||"simulador"}</div>
+    ${p.notas?`<div class="probpanel" style="margin-top:8px"><div class="muted">${p.notas.replace(/</g,"&lt;")}</div></div>`:""}
+    <div class="muted" style="margin-top:8px">Puedes recorrerla y pedir la sugerencia en cada jugada. Para anotarla, guárdala. Si juegas sobre ella se abre una variante tuya; la original no cambia.</div>
     <div class="btnrow grow" style="margin-top:10px">
       <button class="btn gold" id="cGuardar">Guardar en mi biblioteca</button>
     </div>
     <div class="btnrow grow" style="margin-top:6px">
-      <button class="btn blue" id="cVariante">🔀 Probar desde aquí</button>
       <button class="btn ghost" onclick="clearPanel()">Ver la partida</button>
-    </div></div>`);
-  $("#cGuardar").onclick=guardarCompartida;
-  $("#cVariante").onclick=()=>probarDesdeAqui(analisis.n);
+    </div>`);
+  $("#cGuardar").onclick=()=>guardarCompartida();
 }
 
 /* Copia la partida compartida a la biblioteca conservando id, autor y
    anotaciones. Si ese id ya esta, pregunta antes de pisar nada. */
-function guardarCompartida(){
-  const p=JSON.parse(JSON.stringify(analisis.partida));
+function guardarCompartida(titulo){
+  const p=JSON.parse(JSON.stringify(juego.partida));
+  if(titulo)p.titulo=titulo;
   const lista=leerBiblioteca();
   const i=lista.findIndex(x=>x.id===p.id);
   const meter=(id)=>{
     p.id=id;
-    const e={id:id,titulo:p.titulo||"(sin título)",fecha:p.fecha||ahoraISO(),
-             etiquetas:p.etiquetas||[],modo:p.modo,jugadas:p.jugadas.length,partida:p};
-    const k=lista.findIndex(x=>x.id===id);
-    if(k>=0)lista[k]=e; else lista.push(e);
-    guardarBiblioteca(lista);
-    analisis.soloLectura=false;       // ya es tuya: puedes anotarla
-    partidaAbierta={id:id,titulo:p.titulo||"",etiquetas:p.etiquetas||[],notas:p.notas||""};
-    analisisPintar(); clearPanel();
+    p.fecha=p.fecha||ahoraISO();
+    if(!escribePartida(p))return;
+    juego.partida=p;juego.soloLectura=false;       // ya es tuya: puedes anotarla
+    clearPanel();
     toast("Guardada en tu biblioteca");
   };
   if(i<0){meter(p.id||nuevoId());return;}
-  dpanel(`<div class="ovcard">
-    <div class="center" style="margin-bottom:6px"><b>Ya tienes esa partida</b></div>
-    <div class="muted" style="font-size:.74rem">"${(lista[i].titulo||"").replace(/</g,"&lt;")}" ya está en tu biblioteca con el mismo identificador.</div>
+  dpanel("Ya tienes esa partida",`
+    <div class="muted">"${(lista[i].titulo||"").replace(/</g,"&lt;")}" ya está en tu biblioteca con el mismo identificador.</div>
     <div class="btnrow grow" style="margin-top:10px">
       <button class="btn red" id="gRempl">Reemplazar</button>
       <button class="btn gold" id="gDupl">Duplicar</button>
     </div>
     <div class="btnrow grow" style="margin-top:6px"><button class="btn ghost" onclick="clearPanel()">Cancelar</button></div>
-  </div>`);
+  `);
   $("#gRempl").onclick=()=>meter(p.id);
   $("#gDupl").onclick=()=>{p.titulo=(p.titulo||"")+" (copia)";meter(nuevoId());};
 }
-
-/* ================= barra de la mesa: Mesa / IA / Partida =================
-   La barra lleva suelto solo lo que se usa jugando (Atras, Pasa, Mano,
-   Sugerir) y tres menus con el resto: 7 elementos en vez de 20, para que quepa
-   sin scroll horizontal desde 320px. Lo que no aplica ahora sale DESHABILITADO
-   CON SU MOTIVO, nunca oculto, para que nada "desaparezca" de la vista.
-   Mientras un menu esta abierto hay un telon transparente por encima del
-   tapete: asi cerrarlo tocando fuera no dispara una jugada ni un arrastre. */
-
-let trigAbierto=null, menuTelon=null;
-const popDe=t=>document.getElementById(t.getAttribute("aria-controls"));
-const itemsDe=pop=>Array.prototype.slice.call(pop.querySelectorAll(".mi"));
-
-function soloLectura(){return enAnalisis()&&!!analisis.soloLectura;}
-function hayJugadas(){const p=partidaActual();return !!(p&&p.jugadas&&p.jugadas.length);}
-
-/* "" = se puede; cualquier otra cosa es el motivo por el que no. */
-function motivoBoton(id){
-  const sinMano="Primero reparte";
-  switch(id){
-    case "sUndo":   if(!GS)return sinMano; if(!GS.history.length)return "Ya estas al inicio"; return "";
-    case "sStart":  if(!GS)return sinMano; if(!GS.history.length&&!GS.initial)return "Ya estas al inicio"; return "";
-    case "tbPasa":  if(!GS)return sinMano;
-                    if(GS.over)return "La ronda ya termino";
-                    if(soloLectura())return "Partida compartida: solo lectura";
-                    if(aiBestMovesDeep(GS.hands,GS.ends,GS.current,GS.passes).length)
-                      return ROLE[GS.current]+" si tiene jugada";
-                    return "";
-    case "tbMano":  if(!GS&&!dealCompleto())return "Primero reparte"; return "";
-    case "tbSug":   if(!GS)return sinMano;
-                    if(GS.over)return "La ronda ya termino";
-                    if(GS.current!==0)return "No es tu turno (le toca a "+ROLE[GS.current]+")";
-                    return "";
-    case "aiOne": case "aiAll":
-                    if(!GS)return sinMano;
-                    if(GS.over)return "La ronda ya termino";
-                    if(soloLectura())return "Partida compartida: solo lectura";
-                    return "";
-    case "winProb": if(!GS)return sinMano; if(GS.over)return "La ronda ya termino"; return "";
-    case "tbBulk":  if(!dealCompleto())return "Primero reparte";
-                    if(simStarter===null)return "Falta elegir quien sale";
-                    return "";
-    case "savePos": if(!GS&&!dealCompleto())return "Primero reparte"; return "";
-    case "tbVer": case "rotView":
-                    if(!GS)return sinMano; return "";
-    case "tbGuardar": case "tbGuardarComo":
-                    if(soloLectura())return id==="tbGuardar"?"":"Guardala primero en tu biblioteca";
-                    if(enAnalisis()&&analisis.n<analisis.partida.jugadas.length)
-                      return "Estas en la jugada "+analisis.n+" de "+analisis.partida.jugadas.length+
-                             ": vuelve al final (⏭) para no recortarla";
-                    if(!hayJugadas())return "Todavia no hay jugadas";
-                    return "";
-    case "tbConvertir": case "tbCopiar": case "tbEnlace":
-                    if(!hayJugadas())return "Todavia no hay jugadas"; return "";
-  }
-  return "";
-}
-
-/* cambia el rotulo sin borrar el icono ni la linea del motivo */
-function rotulo(id,txt,icono){
-  const el=document.getElementById(id); if(!el)return;
-  const tx=el.querySelector(".tx"); if(!tx){el.textContent=txt;return;}
-  const por=tx.querySelector(".por");
-  tx.textContent=txt; if(por)tx.appendChild(por);
-  if(icono){const ic=el.querySelector(".ic"); if(ic)ic.textContent=icono;}
-}
-
-function marcarBoton(el,motivo){
-  if(motivo)el.setAttribute("aria-disabled","true"); else el.removeAttribute("aria-disabled");
-  const tx=el.querySelector(".tx");
-  // el boton suelto no tiene sitio para el motivo: va en el title (y al tocarlo, en un aviso)
-  if(!tx){ if(motivo)el.title=motivo; else el.removeAttribute("title"); return; }
-  let por=tx.querySelector(".por");
-  if(motivo){
-    if(!por){por=document.createElement("span");por.className="por";tx.appendChild(por);}
-    por.textContent=motivo;
-  }else if(por)por.remove();
-}
-
-function actualizarBarra(){
-  const barra=document.getElementById("dtoolbar"); if(!barra)return;
-  barra.querySelectorAll(".tb:not(.mtrig), .mi").forEach(el=>{
-    marcarBoton(el, el.id?motivoBoton(el.id):"");
-  });
-}
-
-function cerrarMenu(devolverFoco){
-  if(!trigAbierto)return;
-  const pop=popDe(trigAbierto);
-  if(pop){pop.hidden=true;pop.classList.remove("arriba","derecha");pop.style.maxHeight="";}
-  trigAbierto.setAttribute("aria-expanded","false");
-  const t=trigAbierto; trigAbierto=null;
-  if(menuTelon){menuTelon.remove();menuTelon=null;}
-  if(devolverFoco){try{t.focus();}catch(e){}}
-}
-
-/* si no cabe debajo se abre hacia arriba, y nunca se sale por la derecha */
-function colocarMenu(pop,t){
-  pop.classList.remove("arriba","derecha"); pop.style.maxHeight="";
-  const tr=t.getBoundingClientRect();
-  let r=pop.getBoundingClientRect();
-  if(r.right>window.innerWidth-6){pop.classList.add("derecha");r=pop.getBoundingClientRect();}
-  const abajo=window.innerHeight-tr.bottom-12, arriba=tr.top-12;
-  const haceArriba=r.height>abajo&&arriba>abajo;
-  if(haceArriba)pop.classList.add("arriba");
-  pop.style.maxHeight=Math.max(140,Math.floor(haceArriba?arriba:abajo))+"px";
-}
-
-function abrirMenu(t){
-  if(trigAbierto===t){cerrarMenu(true);return;}
-  cerrarMenu(false);
-  const pop=popDe(t); if(!pop)return;
-  actualizarBarra();
-  const tabla=document.querySelector(".dtable")||document.body;
-  menuTelon=document.createElement("div");
-  menuTelon.className="mback";
-  menuTelon.addEventListener("click",ev=>{ev.stopPropagation();ev.preventDefault();cerrarMenu(false);});
-  tabla.appendChild(menuTelon);
-  pop.hidden=false; t.setAttribute("aria-expanded","true"); trigAbierto=t;
-  colocarMenu(pop,t);
-}
-
-function focoEn(pop,i){
-  const it=itemsDe(pop); if(!it.length)return;
-  it[(i%it.length+it.length)%it.length].focus();
-}
-
-document.querySelectorAll("#dtoolbar .mtrig").forEach(t=>{
-  t.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();abrirMenu(t);});
-  t.addEventListener("keydown",ev=>{
-    if(ev.key==="ArrowDown"||ev.key==="Enter"||ev.key===" "){
-      ev.preventDefault(); if(trigAbierto!==t)abrirMenu(t); focoEn(popDe(t),0);
-    }else if(ev.key==="ArrowUp"){
-      ev.preventDefault(); if(trigAbierto!==t)abrirMenu(t); focoEn(popDe(t),-1);
-    }else if(ev.key==="Escape"){cerrarMenu(true);}
-  });
-});
-
-document.querySelectorAll("#dtoolbar .pop").forEach(pop=>{
-  pop.addEventListener("keydown",ev=>{
-    const i=itemsDe(pop).indexOf(document.activeElement);
-    if(ev.key==="ArrowDown"){ev.preventDefault();focoEn(pop,i+1);}
-    else if(ev.key==="ArrowUp"){ev.preventDefault();focoEn(pop,i-1);}
-    else if(ev.key==="Home"){ev.preventDefault();focoEn(pop,0);}
-    else if(ev.key==="End"){ev.preventDefault();focoEn(pop,-1);}
-    else if(ev.key==="Escape"){ev.preventDefault();cerrarMenu(true);}
-    else if(ev.key==="Tab"){cerrarMenu(false);}
-  });
-  // elegir una opcion cierra el menu; el handler propio del boton ya corrio
-  pop.addEventListener("click",ev=>{if(ev.target.closest(".mi"))cerrarMenu(false);});
-});
-
-/* un boton deshabilitado no hace nada, pero DICE por que (en tactil no hay
-   tooltip). En captura, para llegar antes que su propio onclick. */
-document.addEventListener("click",ev=>{
-  const b=ev.target.closest('#dtoolbar [aria-disabled="true"]');
-  if(!b)return;
-  ev.stopPropagation();ev.preventDefault();
-  const motivo=b.getAttribute("title")||((b.querySelector(".por")||{}).textContent||"");
-  if(motivo)toast(motivo);
-},true);
-
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&trigAbierto)cerrarMenu(true);});
-window.addEventListener("resize",()=>cerrarMenu(false));
-
-$("#tbGuardar").onclick=()=>{ if(soloLectura()){guardarCompartida();return;} guardarEnBiblioteca(false); };
-$("#tbGuardarComo").onclick=()=>guardarEnBiblioteca(true);
-
 /* ================= CLASIFICACION, EJERCICIOS, FILTROS E IMPRESION =========
    Los cuatro ejes salen de clasificacion.js y SOLO de ahi: este fichero no
    escribe ni un tema a mano. Anadir uno es tocar aquella lista. */
@@ -2111,8 +1307,8 @@ function leerEjercicios(){
   return Array.isArray(l)?l:[];
 }
 function guardarEjercicios(l){
-  try{ localStorage.setItem(CLAVE_EJERCICIOS, JSON.stringify(l)); }
-  catch(e){ toast("No se pudo guardar: memoria llena"); }
+  try{ localStorage.setItem(CLAVE_EJERCICIOS, JSON.stringify(l)); return true; }
+  catch(e){ toast("No se pudo guardar: memoria llena"); return false; }
 }
 
 /* ---------- editor de clasificacion, reutilizable ----------
@@ -2121,7 +1317,7 @@ function guardarEjercicios(l){
 function editorClasificacion(c, pref, titulo){
   const n = normalizarClas(c);
   const sel=(eje,campo,valor,vacio)=>
-    `<select class="txtcampo clasel" id="${pref}-${campo}" style="font-size:.76rem;padding:4px 6px">`+
+    `<select class="txtcampo clasel" id="${pref}-${campo}" style="padding:4px 6px">`+
     `<option value="">${vacio}</option>`+
     EJES[eje].map(x=>`<option value="${x.id}"${valor===x.id?" selected":""}>${x.nombre}${x.ayuda?" — "+x.ayuda:""}</option>`).join("")+
     `</select>`;
@@ -2130,7 +1326,7 @@ function editorClasificacion(c, pref, titulo){
     `<input type="checkbox" data-tema="${pref}" value="${t.id}"${n.temas.indexOf(t.id)>=0?" checked":""}>`+
     `${t.nombre}</label>`).join("");
   return `<div class="clasbloque">
-    ${titulo?`<div class="muted" style="font-size:.72rem;margin-bottom:4px">${titulo}</div>`:""}
+    ${titulo?`<div class="muted" style="margin-bottom:4px">${titulo}</div>`:""}
     <label class="fld">Momento</label>${sel("momento","momento",n.momento,"(sin indicar)")}
     <label class="fld">Sistema implicado</label>${sel("sistema","sistema",n.sistema,"(sin indicar)")}
     <label class="fld">Dificultad</label>${sel("dificultad","dificultad",n.dificultad,"(sin indicar)")}
@@ -2169,7 +1365,7 @@ function barraFiltros(lista, filtros, alCambiar){
   const activos=hayFiltro(filtros);
   return `<div class="filtrobarra">
       <button class="btn ${activos?"gold":"ghost"}" id="fAbrir">⚙ Filtros${activos?" · activos":""}</button>
-      <span class="muted" style="font-size:.74rem">${quedan} de ${total}</span>
+      <span class="muted">${quedan} de ${total}</span>
       ${activos?'<button class="btn ghost" id="fLimpiar">Quitar</button>':""}
     </div>
     ${filtrosAbiertos?panelDeFiltros(lista,filtros):""}`;
@@ -2179,7 +1375,7 @@ function panelDeFiltros(lista, filtros){
   const uno=(eje,campo)=>{
     const n=c(eje);
     return `<label class="fld">${{momento:"Momento",sistema:"Sistema",dificultad:"Dificultad",origen:"Origen"}[campo]}</label>`+
-      `<select class="txtcampo filsel" data-filtro="${campo}" style="font-size:.76rem;padding:4px 6px">`+
+      `<select class="txtcampo filsel" data-filtro="${campo}" style="padding:4px 6px">`+
       `<option value="">(todos)</option>`+
       EJES[eje].map(x=>`<option value="${x.id}"${filtros[campo]===x.id?" selected":""}>${x.nombre} (${n[x.id]})</option>`).join("")+
       `</select>`;
@@ -2208,8 +1404,7 @@ function crearEjercicio(partida, n, extra){
   if(!ej.titulo)ej.titulo=(partida.titulo||"Partida")+" · jugada "+n;
   const v=validarEjercicio(ej);
   if(!v.ok){toast("No se pudo crear: "+v.errores[0]);return null;}
-  const l=leerEjercicios(); l.push(ej); guardarEjercicios(l);
-  toast("Ejercicio guardado");
+  const l=leerEjercicios(); l.push(ej); if(!guardarEjercicios(l))return null;
   return ej;
 }
 
@@ -2227,56 +1422,36 @@ function manoHTML(fichas){
   return `<div class="diagrama">`+(fichas||[]).map(k=>tileK(k,"sm")).join("")+`</div>`;
 }
 
-function panelEjercicios(filtros){
-  filtros=filtros||{temas:[]};
-  const todos=leerEjercicios();
-  const lista=filtrar(todos,filtros);
-  const marcados=new Set(panelEjercicios._sel||[]);
-  const filas=lista.slice().reverse().map(ej=>{
-    const r=resumenClasificacion(ej.clasificacion);
-    return `<div class="saveitem" style="flex-wrap:wrap">
-      <label class="nm" style="display:flex;gap:6px;align-items:center">
-        <input type="checkbox" data-ejsel value="${ej.id}"${marcados.has(ej.id)?" checked":""}>
-        <span>${(ej.titulo||"(sin título)").replace(/</g,"&lt;")}</span></label>
-      <div class="muted" style="width:100%;font-size:.68rem">${r.ejes||"sin clasificar"}${r.temas?" · "+r.temas:""}</div>
-      <div class="btnrow" style="width:100%;margin-top:4px">
-        <button class="btn gold" data-ejres="${ej.id}">Resolver</button>
-        <button class="btn ghost" data-ejver="${ej.id}">Ver solución</button>
-        <button class="btn ghost" data-ejclas="${ej.id}">Clasificar</button>
-        <button class="btn red" data-ejdel="${ej.id}">Borrar</button>
-      </div></div>`;
-  }).join("")||`<div class="muted center">No hay ejercicios con esos filtros.</div>`;
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>\u{1F393} Ejercicios</b></div>
-    ${barraFiltros(todos,filtros)}
-    <div class="saves" style="margin-top:6px">${filas}</div>
-    <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn blue" id="ejImprimir">\u{1F5A8} Imprimir hoja</button>
-      <button class="btn ghost" id="ejTodos">Marcar los ${lista.length}</button>
-    </div>
-    <div class="btnrow grow" style="margin-top:6px">
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button></div></div>`);
-
-  const refresca=f=>{panelEjercicios(f);};
-  conectarFiltros(todos,filtros,refresca);
-  document.querySelectorAll("#dpanel [data-ejsel]").forEach(b=>b.onclick=()=>{
-    const s=new Set(panelEjercicios._sel||[]);
-    if(b.checked)s.add(b.value); else s.delete(b.value);
-    panelEjercicios._sel=[...s];
+/* Los marcados sirven para imprimir una hoja con ellos. */
+const ejMarcados=new Set();
+function htmlEjercicios(filtros){
+  const todos=leerEjercicios(),lista=filtrar(todos,filtros);
+  if(!todos.length)return `<p>Todavía no hay ejercicios. Juega una mano, y en la jugada que quieras guardar entra en «Guardar».</p>`;
+  return barraFiltros(todos,filtros)+(lista.slice().reverse().map(ej=>{
+      const r=resumenClasificacion(ej.clasificacion);
+      return `<div class="item"><input type="checkbox" data-ejsel value="${ej.id}"${ejMarcados.has(ej.id)?" checked":""} aria-label="Marcar para imprimir">
+        <div>${htmlSeguro(ej.titulo||"(sin título)")}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
+        <button class="btn gold" data-ejres="${ej.id}">Resolver</button><button class="btn" data-ejver="${ej.id}">Solución</button>
+        <button class="btn" data-ejclas="${ej.id}">Clasificar</button><button class="btn" data-ejdel="${ej.id}">Borrar</button></div>`;
+    }).join("")||`<p>No hay ejercicios con esos filtros.</p>`)+
+    (lista.length?`<div class="btnrow"><button class="btn" id="ejImprimir">Imprimir hoja</button><button class="btn" id="ejTodos">Marcar todos (${lista.length})</button></div>`:"");
+}
+function conectaEjercicios(filtros){
+  const todos=leerEjercicios(),lista=filtrar(todos,filtros);
+  const cada=(attr,f)=>document.querySelectorAll(`#dpanel [data-${attr}]`).forEach(b=>b.onclick=()=>f(b.dataset[attr]||b.value,b));
+  conectarFiltros(todos,filtros,panelEjercicios);
+  cada("ejsel",(id,b)=>{if(b.checked)ejMarcados.add(id);else ejMarcados.delete(id);});
+  cada("ejres",id=>Mesa.ejercicio(id,lista.map(e=>e.id)));
+  cada("ejver",id=>verEjercicio(id,filtros));
+  cada("ejclas",id=>clasificarEjercicio(id,filtros));
+  cada("ejdel",id=>{
+    const ej=todos.find(e=>e.id===id);
+    guardarEjercicios(leerEjercicios().filter(e=>e.id!==id));ejMarcados.delete(id);panelEjercicios(filtros);
+    toast("Ejercicio borrado",[["Deshacer",()=>{guardarEjercicios(leerEjercicios().concat([ej]));panelEjercicios(filtros);}]]);
   });
-  $("#ejTodos").onclick=()=>{panelEjercicios._sel=lista.map(e=>e.id);panelEjercicios(filtros);};
-  $("#ejImprimir").onclick=()=>panelImprimir(
-    (panelEjercicios._sel&&panelEjercicios._sel.length)
-      ? todos.filter(e=>panelEjercicios._sel.indexOf(e.id)>=0) : lista);
-  document.querySelectorAll("#dpanel [data-ejres]").forEach(b=>b.onclick=()=>resolverEjercicio(b.dataset.ejres,filtros));
-  document.querySelectorAll("#dpanel [data-ejver]").forEach(b=>b.onclick=()=>verEjercicio(b.dataset.ejver,filtros));
-  document.querySelectorAll("#dpanel [data-ejclas]").forEach(b=>b.onclick=()=>clasificarEjercicio(b.dataset.ejclas,filtros));
-  document.querySelectorAll("#dpanel [data-ejdel]").forEach(b=>b.onclick=()=>{
-    let ok=false; try{ok=confirm("¿Borrar el ejercicio?");}catch(x){ok=true;}
-    if(!ok)return;
-    guardarEjercicios(leerEjercicios().filter(e=>e.id!==b.dataset.ejdel));
-    panelEjercicios(filtros);
-  });
+  const on=(id,f)=>{const b=$(id);if(b)b.onclick=f;};
+  on("#ejTodos",()=>{lista.forEach(e=>ejMarcados.add(e.id));panelEjercicios(filtros);});
+  on("#ejImprimir",()=>{const m=todos.filter(e=>ejMarcados.has(e.id));panelImprimir(m.length?m:lista);});
 }
 /* Los filtros se conectan igual en ejercicios y en la biblioteca. */
 function conectarFiltros(lista, filtros, refresca){
@@ -2295,26 +1470,25 @@ function verEjercicio(id, filtros){
   const ej=leerEjercicios().find(e=>e.id===id);
   if(!ej)return;
   const pos=posicionEjercicio(ej), mano=manoDeEjercicio(ej);
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:4px"><b>${(ej.titulo||"Ejercicio").replace(/</g,"&lt;")}</b></div>
+  dpanel(ej.titulo||"Ejercicio",`
     <div class="probpanel">${diagramaMesa(pos)}</div>
-    <div class="muted" style="font-size:.72rem;margin-top:6px">Mano de ${NOMBRE_ASIENTO[ej.jugador]}:</div>
+    <div class="muted" style="margin-top:6px">Mano de ${NOMBRE_ASIENTO[ej.jugador]}:</div>
     ${manoHTML(mano)}
     <div style="font-size:.8rem;margin-top:6px">${enunciadoEjercicio(ej)}</div>
     <div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">Solución</div>
+      <div class="muted">Solución</div>
       <div style="font-weight:800">${solucionTextoEjercicio(ej)}</div>
-      ${ej.explicacion?`<div class="muted" style="font-size:.72rem;margin-top:4px">${ej.explicacion.replace(/</g,"&lt;")}</div>`:""}
+      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${ej.explicacion.replace(/</g,"&lt;")}</div>`:""}
     </div>
     <div class="btnrow grow" style="margin-top:8px">
-      <button class="btn ghost" id="ejVolver">← Ejercicios</button></div></div>`);
+      <button class="btn ghost" id="ejVolver">Volver a ejercicios</button></div>`);
   $("#ejVolver").onclick=()=>panelEjercicios(filtros);
 }
 /* ---------- resolver en dos tiempos ----------
-   Primero decide el alumno, sin ver nada de la IA. Puede pedir la
-   recomendacion antes de responder: el boton esta a la vista pero no manda, y
-   queda anotado que la pidio. Al responder se compara. Lo que se guarda y lo
-   que se compara sale de intentos.js; aqui solo se pinta. */
+   Se resuelve en la mesa (mesa.js): primero decide el alumno, sin ver nada de
+   la IA. Puede pedir la recomendacion antes de responder, y queda anotado. Lo
+   que se guarda y lo que se compara sale de intentos.js; aqui, el detalle de
+   la comparacion, que se abre desde la mesa. */
 const CLAVE_INTENTOS="intentos_v1", CLAVE_AUTOR="autor_local_v1";
 function leerIntentos(){
   let l=[]; try{ l=JSON.parse(localStorage.getItem(CLAVE_INTENTOS)||"[]"); }catch(e){ l=[]; }
@@ -2342,7 +1516,7 @@ const marcaPensadas=l=>l.map(p=>`<b>${p.marca}</b>${p.sistema&&l.length>1?` en $
 function razonesHTML(o){
   const una=(r,signo)=>`<div class="razon">${signo} ${htmlSeguro(r.texto)}<span class="fuente">${r.fuente.texto}</span></div>`;
   return o.razones.map(r=>una(r,"+")).join("")+o.contras.map(r=>una(r,"−")).join("")
-    ||`<div class="muted" style="font-size:.72rem">Sin razones de peso.</div>`;
+    ||`<div class="muted">Sin razones de peso.</div>`;
 }
 function opcionHTML(o,rotulo){
   return `<div class="opcionia">
@@ -2352,80 +1526,11 @@ function opcionHTML(o,rotulo){
     ${o.pensadas.length?`<div class="razon">Pensada: ${marcaPensadas(o.pensadas)}</div>`:""}
   </div>`;
 }
-// lo jugado hasta ahora, con su pensada: es lo que se ve y se oye en la mesa
-function jugadoHTML(ej,pos){
-  if(!pos.hist.length)return "";
-  return `<div class="muted" style="font-size:.72rem;margin-top:6px">Jugado: ${pos.hist.map(h=>
-    `${NOMBRE_ASIENTO["SENO"[h.jugador]]} ${h.paso?"pasa":h.ficha+(h.punta?(h.punta==="I"?" izq":" der"):"")+(h.pensada?" "+h.pensada:"")}`).join(" · ")}</div>`;
+function cabeceraEjercicio(pos,yo){
+  const s=i=>NOMBRE_SIS[pos.sistemas[i].sistema];
+  return `<p class="muted">Tu sistema: ${s(yo)} · el de tu compañero: ${s((yo+2)%4)} · convenio de salida: ${TXT_SALIDA[pos.convenio]}</p>`;
 }
-function cabeceraEjercicio(ej,pos){
-  const yo="SENO".indexOf(ej.jugador), s=i=>NOMBRE_SIS[pos.sistemas[i].sistema];
-  return `<div class="center" style="margin-bottom:4px"><b>${htmlSeguro(ej.titulo||"Ejercicio")}</b></div>
-    <div class="probpanel">${diagramaMesa(pos)}</div>${jugadoHTML(ej,pos)}
-    <div class="muted" style="font-size:.72rem;margin-top:4px">Sistema de ${NOMBRE_ASIENTO[ej.jugador]}: ${s(yo)} · de su compañero: ${s((yo+2)%4)} · convenio de salida: ${TXT_SALIDA[pos.convenio]}</div>`;
-}
-function resolverEjercicio(id,filtros){
-  const ej=leerEjercicios().find(e=>e.id===id);
-  if(!ej)return;
-  const pos=posicionEjercicio(ej), mano=manoDeEjercicio(ej);
-  if(!mano){toast("No se conoce la mano de quien resuelve");return;}
-  const posibles=Intentos.jugadasPosibles(mano,pos.ends), ia=Intentos.opcionesIA(ej);
-  const seat="SENO".indexOf(ej.jugador), inicio=Date.now();
-  const marca=pos.ends?pos.sistemas[seat].sistema!=="ninguno":pos.convenio!=="ninguna";
-  let ficha=null, clave=null, pensada=null, pidio=false;
-  const pinta=()=>{
-    const antes=$("#dpanel .ovcard"), alto=antes&&antes.dataset.ej===id?antes.scrollTop:0;
-    // repintar quita el boton pulsado: se devuelve el foco a su equivalente
-    const act=antes&&antes.contains(document.activeElement)?document.activeElement:null;
-    const foco=act&&(["rf","rc","rp"].filter(k=>act.dataset[k]).map(k=>`#dpanel [data-${k}="${act.dataset[k]}"]`)[0]||(act.id==="rsReco"?"#rsPanelReco":null));
-    const deFicha=posibles.filter(j=>j.ficha===ficha);
-    const reco=ia&&ia.opciones[0];
-    dpanel(`<div class="ovcard alta" data-ej="${id}">
-      <button class="btn ghost sec volverej" id="rsVolver">← Ejercicios</button>
-      ${cabeceraEjercicio(ej,pos)}
-      <div style="font-size:.86rem;margin-top:8px">${enunciadoEjercicio(ej)}</div>
-      <div class="manoresp">${mano.map(k=>{
-        const hay=posibles.some(j=>j.ficha===k);
-        return `<button class="fichaop${ficha===k?" on":""}" data-rf="${k}" aria-label="Ficha ${k}" aria-pressed="${ficha===k}"${hay?"":" disabled"}>${tileK(k,"sm")}</button>`;}).join("")}</div>
-      ${deFicha.length>1?`<div class="muted" style="font-size:.72rem">¿Por qué punta?</div>
-        <div class="btnrow grow">${deFicha.map(j=>`<button class="btn ${clave===j.clave?"gold":"ghost"}" data-rc="${j.clave}" aria-pressed="${clave===j.clave}">${j.lado==="I"?"Izquierda":"Derecha"} (${j.castiga})</button>`).join("")}</div>`:""}
-      ${marca?`<div class="muted" style="font-size:.72rem;margin-top:8px">¿Con qué pensada?</div>
-        <div class="btnrow grow">${["CPP","SPP"].map(p=>`<button class="btn ${pensada===p?"gold":"ghost"}" data-rp="${p}" aria-pressed="${pensada===p}">${p}</button>`).join("")}</div>`:""}
-      ${pidio&&reco?`<div class="probpanel" id="rsPanelReco" tabindex="-1" style="margin-top:10px"><div class="muted" style="font-size:.72rem">La IA recomienda, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}:</div>
-        ${opcionHTML(reco,"")}<div class="muted" style="font-size:.68rem">La decisión sigue siendo tuya.</div></div>`:""}
-      <div class="cerrarfijo dos">
-        <button class="btn gold" id="rsOk"${clave&&(pensada||!marca)?"":" disabled"}>Responder</button>
-        <div class="btnrow grow">
-          ${reco&&!pidio?'<button class="btn ghost sec" id="rsReco">Ver recomendación</button>':""}
-          <button class="btn ghost sec" id="rsNose">No sé, muéstrame</button></div></div></div>`);
-    $("#dpanel .ovcard").scrollTop=alto;
-    const vuelve=foco&&$(foco); if(vuelve)vuelve.focus({preventScroll:true});
-    document.querySelectorAll("#dpanel [data-rf]").forEach(b=>b.onclick=()=>{
-      ficha=b.dataset.rf; const l=posibles.filter(j=>j.ficha===ficha);
-      clave=l.length===1?l[0].clave:null; pinta();
-    });
-    document.querySelectorAll("#dpanel [data-rc]").forEach(b=>b.onclick=()=>{clave=b.dataset.rc;pinta();});
-    document.querySelectorAll("#dpanel [data-rp]").forEach(b=>b.onclick=()=>{pensada=b.dataset.rp;pinta();});
-    const r=$("#rsReco"); if(r)r.onclick=()=>{
-      pidio=true; pinta();
-      const c=$("#dpanel .ovcard"); c.scrollTop+=$("#rsPanelReco").getBoundingClientRect().top-c.getBoundingClientRect().top-12;
-    };
-    $("#rsOk").onclick=()=>responder(clave);
-    $("#rsNose").onclick=()=>responder(null);
-    $("#rsVolver").onclick=()=>panelEjercicios(filtros);
-  };
-  const responder=k=>{
-    const autor=autorLocal();
-    const numero=leerIntentos().filter(i=>i.ejercicio_id===id&&i.autor_id===autor).length+1;
-    const intento=Intentos.crear(ej,{id:idNuevo("i-"),autor_id:autor,fecha:ahoraISO(),numero:numero,
-      clave:k,pensada:pensada,pidio_recomendacion:pidio,recomendada:ia&&ia.recomendada,
-      segundos:Math.round((Date.now()-inicio)/1000)});
-    if(!intento)return;
-    compararEjercicio(ej,intento,ia,guardarIntento(intento),filtros);
-  };
-  pinta();
-}
-function compararEjercicio(ej,intento,ia,guardado,filtros){
+function compararEjercicio(ej,intento,ia){
   const pos=posicionEjercicio(ej), mia=intento.clave;
   const ops=ia?ia.opciones:[], puesto=ops.findIndex(o=>o.clave===mia);
   const veredicto=!mia?"Dijiste «No sé, muéstrame». Esto es lo que mira la IA."
@@ -2446,50 +1551,42 @@ function compararEjercicio(ej,intento,ia,guardado,filtros){
   }
   const otros=Intentos.repartoDeOtros(leerIntentos(),ej.id,intento.autor_id);
   const pc=n=>Math.round(100*n/otros.total)+"%";
-  dpanel(`<div class="ovcard alta">
-    ${cabeceraEjercicio(ej,pos)}
+  dpanel(ej.titulo||"Ejercicio",`${cabeceraEjercicio(pos,"SENO".indexOf(ej.jugador))}
     <div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">Tu respuesta</div>
+      <div class="muted">Tu respuesta</div>
       <div style="font-weight:800">${mia?`${intento.ficha} ${intento.lado?NOMBRE_LADO[intento.lado]:"de salida"}${intento.pensada?", "+intento.pensada:""}`:"No sé, muéstrame"}</div>
-      <div style="font-size:.78rem;margin-top:2px">${veredicto}</div>
-      ${intento.pidio_recomendacion?`<div class="muted" style="font-size:.7rem">Viste la recomendación antes de responder.</div>`:""}
+      <div style="margin-top:2px">${veredicto}</div>
+      ${intento.pidio_recomendacion?`<div class="muted">Viste la recomendación antes de responder.</div>`:""}
     </div>
     ${ops.length?`<div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">Opciones de la IA, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}</div>
+      <div class="muted">Opciones de la IA, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}</div>
       ${primeras.map(o=>opcionHTML(o,rot(o))).join("")}
       ${ia.desempate?`<div class="razon">${htmlSeguro(ia.desempate)}</div>`:""}
       ${resto.length?`<details><summary>Ver ${resto.length} más</summary>${resto.map(o=>opcionHTML(o,"")).join("")}</details>`:""}
-      ${ops[0].puntos===null?"":`<div class="muted" style="font-size:.68rem;margin-top:4px">El número es el peso que suma la app, no del Taller.</div>`}
-      ${pos.ends&&pos.sistemas["SENO".indexOf(ej.jugador)].sistema==="combinado"?`<div class="muted" style="font-size:.68rem;margin-top:4px">${NOTA_COMBINADO}</div>`:""}
-      ${ia.aviso?`<div class="muted" style="font-size:.68rem;margin-top:4px">⚠ ${ia.aviso}</div>`:""}
+      ${ops[0].puntos===null?"":`<div class="muted" style="margin-top:4px">El número es el peso que suma la app, no del Taller.</div>`}
+      ${pos.ends&&pos.sistemas["SENO".indexOf(ej.jugador)].sistema==="combinado"?`<div class="muted" style="margin-top:4px">${NOTA_COMBINADO}</div>`:""}
+      ${ia.aviso?`<div class="muted" style="margin-top:4px">⚠ ${ia.aviso}</div>`:""}
     </div>`:""}
     <div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">${rotSol}</div>
+      <div class="muted">${rotSol}</div>
       <div style="font-weight:800">${solucionTextoEjercicio(ej)}</div>
-      ${ej.explicacion?`<div class="muted" style="font-size:.72rem;margin-top:4px">${htmlSeguro(ej.explicacion)}</div>`:""}
+      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${htmlSeguro(ej.explicacion)}</div>`:""}
     </div>
     ${vista?`<div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">Viendo las cuatro manos, la IA jugaría</div>
+      <div class="muted">Viendo las cuatro manos, la IA jugaría</div>
       <div><b>${vista.k}</b> ${NOMBRE_LADO[vista.side]||"de salida"}</div>
-      <div class="muted" style="font-size:.68rem">En la mesa nadie tiene esa información: es solo contraste.</div></div>`:""}
+      <div class="muted">En la mesa nadie tiene esa información: es solo contraste.</div></div>`:""}
     ${otros?`<div class="probpanel" style="margin-top:8px">
-      <div class="muted" style="font-size:.72rem">Cómo lo resolvieron otros (${otros.total})</div>
+      <div class="muted">Cómo lo resolvieron otros (${otros.total})</div>
       ${otros.jugadas.map(j=>{const c=j.clave.split(":")[1];
         return `<div class="row"><span>${j.ficha}${c==="salida"?"":` al ${c}`}${j.clave===mia?' <span class="rotulo">tu respuesta</span>':""}</span><span>${j.n} · ${pc(j.n)}</span></div>`;}).join("")}
       ${otros.no_se?`<div class="row"><span>No sé, muéstrame</span><span>${otros.no_se} · ${pc(otros.no_se)}</span></div>`:""}</div>`:""}
-    <div class="muted" style="font-size:.7rem;margin-top:8px">«Son principios. No son dogmas. No son leyes.» (Taller, Teoría, lámina 10)${guardado?" Tu respuesta queda guardada en este dispositivo.":""}</div>
-    <div class="btnrow grow cerrarfijo dos" style="margin-top:8px">
-      <button class="btn ghost" id="cmpOtra">Otra vez</button>
-      <button class="btn gold" id="cmpVolver">← Ejercicios</button></div></div>`);
-  $("#dpanel .ovcard").scrollTop=0;
-  $("#cmpOtra").onclick=()=>resolverEjercicio(ej.id,filtros);
-  $("#cmpVolver").onclick=()=>panelEjercicios(filtros);
+    <div class="muted" style="margin-top:8px">«Son principios. No son dogmas. No son leyes.» (Taller, Teoría, lámina 10) Tu respuesta queda guardada en este dispositivo.</div>`);
 }
 function clasificarEjercicio(id, filtros){
   const l=leerEjercicios(), ej=l.find(e=>e.id===id);
   if(!ej)return;
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>Clasificar</b></div>
+  dpanel("Clasificar",`
     <label class="fld">Título</label>
     <input id="ejTitulo" class="txtcampo" value="${(ej.titulo||"").replace(/"/g,"&quot;")}">
     ${editorClasificacion(ej.clasificacion,"ejc")}
@@ -2497,7 +1594,7 @@ function clasificarEjercicio(id, filtros){
     <textarea id="ejExpl" class="txtpartida" style="min-height:60px">${(ej.explicacion||"").replace(/</g,"&lt;")}</textarea>
     <div class="btnrow grow" style="margin-top:8px">
       <button class="btn gold" id="ejOk">Guardar</button>
-      <button class="btn ghost" id="ejCancel">Cancelar</button></div></div>`);
+      <button class="btn ghost" id="ejCancel">Cancelar</button></div>`);
   $("#ejOk").onclick=()=>{
     ej.titulo=$("#ejTitulo").value.trim();
     ej.explicacion=$("#ejExpl").value;
@@ -2510,9 +1607,8 @@ function clasificarEjercicio(id, filtros){
 /* ---------- hoja imprimible ---------- */
 function panelImprimir(ejs){
   if(!ejs.length){toast("No hay ejercicios que imprimir");return;}
-  dpanel(`<div class="ovcard">
-    <div class="center" style="margin-bottom:6px"><b>\u{1F5A8} Imprimir hoja</b></div>
-    <div class="muted" style="font-size:.74rem">${ejs.length} ejercicio${ejs.length===1?"":"s"}.</div>
+  dpanel("Imprimir hoja",`
+    <div class="muted">${ejs.length} ejercicio${ejs.length===1?"":"s"}.</div>
     <label class="fld">Título del taller</label>
     <input id="hjTitulo" class="txtcampo" value="Taller de dominó">
     <label class="fld">Fecha</label>
@@ -2520,7 +1616,7 @@ function panelImprimir(ejs){
     <label class="chip on" style="margin-top:8px"><input type="checkbox" id="hjSol"> Incluir las soluciones</label>
     <div class="btnrow grow" style="margin-top:10px">
       <button class="btn blue" id="hjOk">Imprimir</button>
-      <button class="btn ghost" onclick="clearPanel()">Cancelar</button></div></div>`);
+      <button class="btn ghost" onclick="clearPanel()">Cancelar</button></div>`);
   $("#hjOk").onclick=()=>{
     construirHoja(ejs,{titulo:$("#hjTitulo").value,fecha:$("#hjFecha").value,soluciones:$("#hjSol").checked});
     clearPanel();
@@ -2558,19 +1654,6 @@ function construirHoja(ejs,o){
       }).join("")}</section>`:"";
   h.innerHTML=cab+cuerpo+sol;
 }
-/* Atajo: la ultima ficha jugada pasa a ejercicio sin guardar ni abrir nada.
-   En analisis, la jugada en la que esta el cursor. */
-$("#tbConvertir").onclick=()=>{
-  const p=enAnalisis()?analisis.partida:partidaActual();
-  let n=!p?0:enAnalisis()?analisis.n:p.jugadas.length;
-  // un pase no se pregunta, y sin conocer la mano no se puede resolver
-  while(n>0&&(p.jugadas[n-1].pase||!Array.isArray(p.manos[p.jugadas[n-1].jugador])))n--;
-  if(!n){toast("Todavía no hay una jugada que convertir");return;}
-  const j=p.jugadas[n-1];
-  if(crearEjercicio(p,n,{clasificacion:j.clasificacion,explicacion:j.comentario||""}))panelEjercicios({temas:[]});
-};
-$("#tbEjercicios").onclick=()=>panelEjercicios({temas:[]});
-
 /* ================= MATRIZ DE SISTEMAS =================
    El experimento central: cuatro jugadores movidos por Sugerir, cada pareja
    con un sistema, para medir si informar sirve y cual rinde mas.
@@ -2592,10 +1675,9 @@ function avisoMatriz(){
   return `<div class="avisomatriz"><b>Cuidado al leer esto.</b> ${AVISO_MATRIZ}</div>`;
 }
 function panelMatriz(){
-  dpanel(`<div class="ovcard" style="max-height:82vh;overflow:auto">
-    <div class="center" style="margin-bottom:6px"><b>\u{1F4CA} Matriz de sistemas</b></div>
+  dpanel("Matriz de sistemas",`
     ${avisoMatriz()}
-    <div class="muted" style="font-size:.74rem;margin-top:6px">Los cuatro jugadores mueven con
+    <div class="muted" style="margin-top:6px">Los cuatro jugadores mueven con
       \u{1F4A1} Sugerir, que solo usa información legítima. Cada celda cruza el sistema de una
       pareja con el de la otra, con los mismos repartos.</div>
     <label class="fld">Manos por celda</label>
@@ -2610,9 +1692,8 @@ function panelMatriz(){
     </div>
     <div class="btnrow grow" style="margin-top:6px">
       <button class="btn ghost" id="mtUltima">Ver la última</button>
-      <button class="btn ghost" onclick="clearPanel()">Cerrar</button>
     </div>
-    <div id="mtSalida"></div></div>`);
+    <div id="mtSalida"></div>`);
   $("#mtCordura").onclick=()=>correrMatriz(true);
   $("#mtCorrer").onclick=()=>correrMatriz(false);
   $("#mtUltima").onclick=()=>{
@@ -2644,9 +1725,9 @@ function tablaCordura(c,n){
   const filas=c.filas.map(f=>`<div class="row"><span>${f.sistema}</span>`+
     `<span>gana 0-2 <b>${f.pctA}%</b> · sale y gana <b>${f.pctSale}%</b></span></div>`).join("");
   return `<div class="probpanel" style="margin-top:10px">
-    <div class="muted" style="font-size:.72rem;margin-bottom:4px">Control · ${n} manos por sistema, los dos bandos con el mismo</div>
+    <div class="muted" style="margin-bottom:4px">Control · ${n} manos por sistema, los dos bandos con el mismo</div>
     ${filas}
-    <div class="muted" style="font-size:.68rem;margin-top:6px">Esperado: gana 0-2 cerca del 50 %
+    <div class="muted" style="margin-top:6px">Esperado: gana 0-2 cerca del 50 %
       (solo distingue el reparto) y sale y gana alrededor del 60 %.</div>
     <div style="font-weight:800;margin-top:4px">${c.ok?"✓ Control superado":"✗ Hay un fallo en el arnes, no un hallazgo"}</div>
   </div>`;
@@ -2664,28 +1745,16 @@ function tablaMatriz(g){
   const err=(100/Math.sqrt(2*g.manosPorCelda)).toFixed(2);
   return `<div class="probpanel" style="margin-top:10px">
     ${avisoMatriz()}
-    <div class="muted" style="font-size:.72rem;margin:6px 0 2px">Ventaja de la fila sobre la columna,
+    <div class="muted" style="margin:6px 0 2px">Ventaja de la fila sobre la columna,
       en puntos de % de victorias · ${g.manosPorCelda} manos por celda (${g.manosPorCelda*16} en total)</div>
     <table class="matriz">${cab}${cuerpo(sim.victorias,null)}</table>
-    <div class="muted" style="font-size:.68rem">Error aproximado ±${err}. Menos que eso es ruido.</div>
-    <div class="muted" style="font-size:.72rem;margin:8px 0 2px">Lo mismo en puntos por mano, con su error</div>
+    <div class="muted">Error aproximado ±${err}. Menos que eso es ruido.</div>
+    <div class="muted" style="margin:8px 0 2px">Lo mismo en puntos por mano, con su error</div>
     <table class="matriz">${cab}${cuerpo(sim.puntos,sim.errPuntos)}</table>
-    <div class="muted" style="font-size:.68rem">En negrita, lo que pasa del doble de su error.
+    <div class="muted">En negrita, lo que pasa del doble de su error.
       La diagonal es cero por construcción: cada cruce se compara con su espejo para
       cancelar el sesgo del reparto.</div>
   </div>`;
 }
-$("#tbMatriz").onclick=panelMatriz;
 
-// arranque: entra directo a la mesa, vacía hasta que se reparta (Al Azar / Reparto)
 buildPicker();
-simIdle();show('simGame');
-// si la app se abre con #p=..., manda la partida compartida
-try{ if(location.hash.indexOf("p=")>=0) abrirDesdeEnlace(); }catch(e){}
-
-// registro del service worker (para funcionar sin conexión / instalable)
-if("serviceWorker" in navigator){
-  window.addEventListener("load",()=>{
-    try{ navigator.serviceWorker.register(new URL("sw.js",location.href)); }catch(e){}
-  });
-}

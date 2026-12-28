@@ -47,9 +47,7 @@
   .badge{position:absolute; top:-7px; right:-7px; background:var(--gold); color:#3a2c00;
          font-size:.62rem; font-weight:800; border-radius:10px; padding:1px 5px;}
   .star{position:absolute; top:-9px; left:-6px; font-size:1rem;}
-  .star.sug{left:auto; right:-6px;}   /* la bombilla al lado contrario de la estrella */
-  .owner{position:absolute; inset:-3px; border-radius:12px; pointer-events:none; border:3px solid transparent;}
-  .own0{border-color:var(--pTU);} .own1{border-color:var(--pRD);} .own2{border-color:var(--pCO);} .own3{border-color:var(--pRI);}
+  .star.sug{left:auto; right:-6px;}
 
   button{font-family:inherit; cursor:pointer; border:none; border-radius:12px; font-weight:700;
          padding:11px 14px; font-size:.93rem; transition:filter .1s, transform .06s;}
@@ -99,18 +97,12 @@
   .alt .domino{margin:0 4px;}
 
   .hand{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:6px;}
-  .handrow{display:flex; align-items:center; gap:8px; margin:8px 0; padding:8px; border-radius:12px; background:rgba(0,0,0,.18);}
-  .handrow.active{outline:2px solid var(--gold);}
-  .handrow .lab{min-width:44px; font-weight:800; font-size:.82rem;}
-  .lab0{color:var(--pTU);} .lab1{color:var(--pRD);} .lab2{color:var(--pCO);} .lab3{color:var(--pRI);}
-  .handrow .tiles{display:flex; flex-wrap:wrap; gap:5px;}
+  .lab0{color:var(--pTU);} .lab1{color:var(--pRD);}
   .sidechoice{display:flex; gap:8px; align-items:center; justify-content:center; margin-top:10px;
               background:rgba(0,0,0,.25); border-radius:12px; padding:10px; flex-wrap:wrap;}
   .hidden{display:none !important;}
   .result{font-size:1.02rem; line-height:1.55;}
   .result .win{color:var(--ok); font-weight:800;} .result .lose{color:var(--danger); font-weight:800;}
-  .logbox{max-height:220px; overflow-y:auto; font-size:.8rem; margin-top:8px; background:rgba(0,0,0,.2); border-radius:10px; padding:8px;}
-  .logbox div{padding:2px 0; border-bottom:1px solid rgba(255,255,255,.05);}
 
   .stat{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;}
   .stat .box{background:rgba(0,0,0,.2); border-radius:12px; padding:12px; text-align:center;}
@@ -122,152 +114,10 @@
   input[type=number]{padding:9px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.25); color:var(--ivory); font-size:1rem;}
   label.fld{display:block; font-size:.8rem; color:var(--dim); margin:8px 0 3px;}
   .backbtn{background:transparent;color:var(--ivory);border:1px solid rgba(255,255,255,.25);padding:7px 12px;font-size:.8rem;border-radius:10px;}
-  /* ---- MESA (disposición de jugadores, estilo tablero) ---- */
-  .mesa{display:grid; grid-template-columns:72px 1fr 72px; grid-template-rows:auto minmax(240px,auto) auto; gap:4px;
-        background:linear-gradient(160deg,#0e7040,#0a5330 60%,#084527); border-radius:14px; padding:6px;
-        border:3px solid #d9c24a; box-shadow:inset 0 0 42px rgba(0,0,0,.45), 0 6px 18px rgba(0,0,0,.3); margin:6px 0 12px;}
-  .seat{display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; padding:4px; border-radius:10px; border:1px solid transparent;}
-  .seatTop{grid-column:2; grid-row:1;} .seatBottom{grid-column:2; grid-row:3;}
-  .seatLeft{grid-column:1; grid-row:2; justify-content:center;} .seatRight{grid-column:3; grid-row:2; justify-content:center;}
-  .seatCenter{grid-column:2; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px;}
-  .seatlab{font-size:.66rem; font-weight:800; text-align:center; letter-spacing:.3px; line-height:1.2;}
-  .seatlab .cmp{color:var(--dim); font-weight:600;}
-  .seatLeft .seatlab,.seatRight .seatlab{font-size:.58rem;}
-  .seat.active{background:rgba(217,194,74,.14); border-color:var(--gold); box-shadow:0 0 16px rgba(255,209,102,.28);}
-  .seat.active .seatlab{text-shadow:0 0 9px var(--gold);}
-  .seattiles{display:flex; flex-wrap:wrap; gap:3px; justify-content:center;}
-  .seattiles.vertical{flex-direction:column; flex-wrap:nowrap;}
-  .seatRight .seattiles.vertical{align-items:flex-end;}   /* Este: fichas pegadas al borde derecho */
-  .seatLeft .seattiles.vertical{align-items:flex-start;}  /* Oeste: fichas pegadas al borde izquierdo */
-  .pick.dim{opacity:.45;}
-  .pick.playable .domino{outline:2px solid var(--ok); box-shadow:0 0 9px rgba(61,220,132,.65);}
-  @keyframes pop{0%{transform:scale(.35); opacity:0;} 70%{transform:scale(1.08);} 100%{transform:scale(1); opacity:1;}}
-  .domino.justplayed{animation:pop .28s ease-out; outline:2px solid var(--gold); box-shadow:0 0 10px rgba(255,209,102,.7);}
-  .turnarrow{font-size:.9rem;}
-  .domino.back{background:linear-gradient(135deg,#8a6a30,#5a3a1a); border-color:#3d2810; width:38px; height:24px; display:inline-block; box-shadow:0 1px 2px rgba(0,0,0,.4);}
-  .domino.back.vert{width:24px; height:38px;}
-  .banner{background:#000a; color:var(--gold); font-weight:700; font-size:.82rem; padding:6px 12px; border-radius:16px; margin-bottom:8px; text-align:center;}
-  .boardcenter .ends{gap:10px; margin:0 0 6px;}
-  .boardcenter .endbox{min-width:40px; padding:6px 4px;}
-  .boardcenter .endbox .val{font-size:1.3rem;}
-  .chainwrap{display:flex; flex-wrap:wrap; gap:2px; justify-content:center; max-height:150px; overflow:auto; padding:2px;}
-  /* ===== cadena del centro: tren de dominó tendido y serpenteado =====
-     Una fila por tramo; las filas impares van der→izq (row-reverse), así el
-     tren gira en la esquina y sigue. Las fichas se solapan 1px por lado para
-     que los bordes se toquen como en una mesa real. */
-  .board{display:flex; flex-direction:column; align-items:flex-start; gap:3px;
-         width:100%; max-height:min(46vh,260px); overflow:auto;
-         padding:4px 5px; scroll-behavior:smooth;}
-  .board::-webkit-scrollbar{width:5px; height:5px;}
-  .board::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25); border-radius:3px;}
-  .brow{display:flex; align-items:center; justify-content:flex-start;
-        flex-wrap:nowrap; flex:0 0 auto; min-height:34px;}
-  .brow.rtl{flex-direction:row-reverse;}   /* se lee der→izq: gira la esquina */
-  .brow .domino{flex:0 0 auto; margin:0 -1px; border-radius:4px;
-                box-shadow:0 1px 3px rgba(0,0,0,.35);}
-  .brow .domino.vert{margin:0 -1px; align-self:center;}  /* doble cruzado */
-  /* cadena conectada estilo mesa real: fichas que se tocan extremo con extremo */
-  .snake{display:flex; align-items:center; gap:0; overflow-x:auto; max-width:100%; padding:8px 2px; scroll-behavior:smooth;}
-  .snake::-webkit-scrollbar{height:5px;} .snake::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25); border-radius:3px;}
-  .snake .domino{margin:0; border-radius:3px; flex:0 0 auto;}
-  .snake .domino:not(.vert)+.domino:not(.vert){margin-left:-1px;}
-  .snake .domino.vert{margin:0 1px; align-self:center;}
-  .saves{margin-top:10px; display:flex; flex-direction:column; gap:6px;}
-  .saveitem{display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.22); border-radius:10px; padding:8px 10px;}
-  .saveitem .nm{flex:1; min-width:0; font-weight:700; font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .saveitem .dt{font-size:.68rem; color:var(--dim);}
-  .saveitem button{padding:6px 10px; font-size:.78rem;}
   .probpanel{background:rgba(0,0,0,.22); border-radius:12px; padding:12px; margin-top:10px;}
   .probpanel .row{display:flex; justify-content:space-between; font-size:.82rem; margin-bottom:3px;}
   .foot{text-align:center; color:var(--dim); font-size:.72rem; margin-top:18px;}
-  .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%);
-         background:#000c; color:#fff; padding:9px 16px; border-radius:20px; font-size:.85rem;
-         opacity:0; transition:opacity .25s; pointer-events:none; z-index:9999;}
-         /* 9999: la mesa a pantalla completa va en z-index 50 y tapaba TODOS los avisos */
-  .toast.show{opacity:1;}
   .topbar{display:flex; justify-content:flex-start; margin-bottom:2px;}
-  /* ===== Mesa a pantalla completa (estilo JuegoDomino) ===== */
-  .dtable{position:fixed; inset:0; display:flex; flex-direction:column; background:#0a170a; z-index:50;}
-  /* La barra NO hace scroll horizontal: si algo no cabe, baja de linea. Lo que
-     se usa jugando esta suelto; el resto vive en tres menus (Mesa/IA/Partida). */
-  .dtoolbar{position:relative; z-index:80; display:flex; flex-wrap:wrap; gap:6px; align-items:center;
-    padding:6px 8px; background:linear-gradient(#0e230e,#0a170a); border-bottom:2px solid #d9c24a; flex:0 0 auto;}
-  .dtoolbar .tb{border:none; border-radius:7px; padding:8px 10px; min-height:34px; font-weight:700;
-    font-size:.8rem; color:#fff; cursor:pointer; flex:0 0 auto; white-space:nowrap; font-family:inherit;}
-  .dtoolbar .tb[aria-disabled="true"]{opacity:.4;}
-
-  /* ---- menus desplegables de la barra ---- */
-  .menu{position:relative; flex:0 0 auto;}
-  .mtrig i{font-style:normal; font-size:.72em; opacity:.85; margin-left:3px;}
-  .mtrig[aria-expanded="true"]{box-shadow:0 0 0 2px var(--gold);}
-  /* telon transparente: se come el toque de fuera, asi cerrar un menu nunca
-     dispara una jugada ni empieza un arrastre en el tablero de debajo */
-  .mback{position:fixed; inset:0; z-index:70; background:transparent;}
-  .pop{position:absolute; top:calc(100% + 6px); left:0; z-index:90;
-    min-width:216px; max-width:min(84vw,300px); background:#12240f; border:1px solid #d9c24a;
-    border-radius:12px; padding:5px; box-shadow:0 14px 30px rgba(0,0,0,.65);
-    max-height:min(70vh,430px); overflow-y:auto; overscroll-behavior:contain;}
-  .pop[hidden]{display:none;}
-  .pop.arriba{top:auto; bottom:calc(100% + 6px);}
-  .pop.derecha{left:auto; right:0;}
-  .pop hr{border:0; border-top:1px solid rgba(255,255,255,.12); margin:4px 7px;}
-  .pop .mi{display:flex; align-items:center; gap:9px; width:100%; min-height:44px; padding:6px 10px;
-    background:transparent; border:0; border-radius:8px; color:var(--ivory); font-family:inherit;
-    font-size:.84rem; font-weight:700; text-align:left; cursor:pointer;}
-  .pop .mi .ic{flex:0 0 auto; width:1.4em; text-align:center; font-size:.95em;}
-  .pop .mi .tx{flex:1; min-width:0;}
-  .pop .mi .por{display:block; font-size:.65rem; font-weight:600; color:var(--dim); white-space:normal;}
-  .pop .mi:hover{background:rgba(217,194,74,.16);}
-  .pop .mi:focus{outline:none; background:rgba(217,194,74,.22); box-shadow:inset 0 0 0 2px var(--gold);}
-  .pop .mi[aria-disabled="true"]{opacity:.45; cursor:default;}
-  .pop .mi[aria-disabled="true"]:hover{background:transparent;}
-  .b-user{background:#2a2a2a; color:#ffd166;} .b-azar{background:#e6a417; color:#3a2600;}
-  .b-man{background:#2f7fd1;} .b-copiar{background:#4a4f45;} .b-rew{background:#2f7fd1;}
-  .b-back{background:#2b8a8f;} .b-pasa{background:#d64545;} .b-sug{background:#e6a417; color:#3a2600;}
-  .b-sim{background:#2b8a72;} .b-guar{background:#2f7fd1;} .b-car{background:#e6a417; color:#3a2600;}
-  .dscore{margin-left:auto; display:flex; gap:10px; align-items:center; background:#0a170a;
-    border:1px solid #d9c24a; border-radius:8px; padding:5px 10px; color:#ffd166; font-weight:800; font-size:.82rem; flex:0 0 auto;}
-  .dscore b{color:#fff;}
-  /* pantallas estrechas y horizontales bajitas: la barra se aprieta para no
-     robarle filas al tapete */
-  @media (max-width:400px), (max-height:430px){
-    .dtoolbar{gap:5px; padding:5px 6px;}
-    .dtoolbar .tb{padding:7px 8px; font-size:.74rem;}
-    /* el marcador se aprieta para caber en la segunda fila: con tres filas de
-       barra a 320px el tapete se queda sin sitio */
-    .dtoolbar .mtrig{padding:7px 7px;}
-    .dscore{gap:3px; padding:2px 4px; font-size:.66rem; border:0; background:transparent;}
-  }
-  .felt{flex:1; display:flex; flex-direction:column; background:radial-gradient(circle at 50% 42%, #2f8f3a, #17601c 80%); min-height:0;}
-  .band{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px;}
-  .norte{background:rgba(0,0,0,.20);}
-  .sur{background:linear-gradient(rgba(190,178,40,.16), rgba(190,178,40,.30)); box-shadow:inset 0 0 0 2px rgba(217,194,74,.45);}
-  .mid{flex:1; display:flex; min-height:0;}
-  .oeste,.este{justify-content:center; background:rgba(0,0,0,.20);}
-  .dcenter{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:8px; min-width:0; overflow:auto;}
-  .band .lbl{color:#cfe8cf; font-size:.66rem; font-weight:800; letter-spacing:1px; white-space:nowrap;}
-  .sur .lbl{color:#fff;} .band.active .lbl{color:var(--gold); text-shadow:0 0 8px var(--gold);}
-  .band .hand{display:flex; gap:5px; flex-wrap:nowrap;}
-  .band .handv{display:flex; flex-direction:column; gap:5px; align-items:center;}
-  .dcenter .banner{position:static; margin:0;}
-  #dpanel{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:60; max-width:92%; width:340px; display:none;}
-  /* arrastrar una ficha de la mano al tablero para jugarla */
-  .pick.playable{touch-action:pinch-zoom;}    /* que el móvil no se lleve el gesto como scroll; el zoom sí */
-  .dragghost{position:fixed; top:0; left:0; z-index:9999; pointer-events:none;
-             filter:drop-shadow(0 6px 10px rgba(0,0,0,.55));}
-  #dcenter.dropOk{outline:2px dashed var(--gold); outline-offset:-6px; border-radius:12px;}
-  /* con las dos puntas posibles, se sombrea la mitad en la que vas a jugar */
-  #dcenter.dropI{background:linear-gradient(90deg, rgba(255,209,102,.26), rgba(255,209,102,.05) 50%, transparent 50%);}
-  #dcenter.dropD{background:linear-gradient(270deg, rgba(255,209,102,.26), rgba(255,209,102,.05) 50%, transparent 50%);}
-
-  /* marca de pensada sobre la ultima ficha jugada */
-  .pwrap{position:relative; display:inline-flex;}
-  .pmark{position:absolute; top:-8px; right:-4px; background:var(--gold); color:#3a2c00;
-         font-size:.52rem; font-weight:800; border-radius:5px; padding:0 3px; letter-spacing:.3px;}
-  .pensadabar{display:flex; gap:4px; justify-content:center; margin-top:3px;}
-  /* Hasta tres por banda (sistema, inicial del combinado y salida): en bloque
-     y sin pasarse del ancho de la banda, que a 320px se salia. Cada uno con su
-     rotulo encima, que si no son dos desplegables identicos. */
   /* ---- clasificacion: casillas de tema y panel de filtros ---- */
   .clasbloque{margin-top:8px;}
   .chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:3px;}
@@ -318,7 +168,7 @@
     .hoja .domino .pip.on{background:#000 !important;}
     .hoja .domino .divider{background:#000 !important; height:5mm !important; width:1pt !important;}
     .hoja .domino.vert .divider{width:5mm !important; height:1pt !important;}
-    .hoja .star,.hoja .pmark{display:none !important;}
+    .hoja .star{display:none !important;}
   }
 
   .avisomatriz{background:rgba(230,164,23,.16); border:1px solid rgba(230,164,23,.5);
@@ -329,164 +179,20 @@
   table.matriz td{text-align:right; padding:2px 3px; border-top:1px solid rgba(255,255,255,.08);}
   table.matriz td.fuerte{font-weight:800; color:var(--gold);}
   table.matriz small{display:block; color:var(--dim); font-size:.84em;}
-  .dealconv{margin:8px 0 2px; text-align:center;}
-  .convmesa{font-size:.74rem; color:var(--ivory); display:inline-flex; align-items:center; gap:6px;
-            flex-wrap:wrap; justify-content:center;}
-  .convmesa select{font-size:.74rem; padding:2px 6px; border-radius:7px;
-                   border:1px solid rgba(255,255,255,.25); background:#0d2410; color:var(--ivory);}
-  .band .campocfg{display:block; margin-top:3px;}
-  .band .rotcfg{display:block; font-size:.64rem; font-weight:800; letter-spacing:.3px;
-                color:var(--ivory); line-height:1.3;}
-  .selsis{display:block; width:100%; max-width:100%; font-size:.6rem; padding:1px 3px;
-          border-radius:6px; border:1px solid rgba(255,255,255,.25);
-          background:#0d2410; color:var(--ivory); margin:1px auto 0;}
-  .band .lbl{min-width:0; max-width:100%;}
 
   .txtpartida{width:100%; min-height:150px; background:#0a1c0d; color:var(--ivory); font-size:.72rem;
               border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px;
               font-family:ui-monospace,Menlo,Consolas,monospace; resize:vertical;}
   .txtcampo{width:100%; background:#0a1c0d; color:var(--ivory); font-size:.82rem;
             border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:7px 9px;}
-
-  .cursorbar{display:flex; gap:4px; align-items:center; justify-content:center; flex-wrap:wrap; margin:3px 0;}
-  .cursorbar .curnum{color:var(--ivory); font-size:.72rem; padding:0 6px;}
   .histrow{cursor:pointer; border-radius:6px; padding:1px 4px;}
   .histrow:hover{background:rgba(255,255,255,.06);}
   .histrow.aqui{background:rgba(255,209,102,.18); outline:1px solid var(--gold);}
   .vd{font-size:.9rem;} .v-correcta{color:var(--ok);} .v-dudosa{color:var(--gold);} .v-error{color:var(--danger);}
   .difiere{margin-top:6px; padding:5px 7px; border-radius:8px; font-size:.72rem;
            background:rgba(255,209,102,.14); border:1px solid rgba(255,209,102,.45);}
-
-  .solectura{background:rgba(255,209,102,.16); border:1px solid rgba(255,209,102,.5);
-             border-radius:8px; padding:4px 8px; font-size:.7rem; font-weight:800;
-             color:var(--gold); text-align:center;}
-
-  .ovcard{background:#12331a; border:1px solid var(--gold); border-radius:14px; padding:14px; box-shadow:0 12px 34px #000b; color:var(--ivory);}
-  /* Paneles largos (Mano y Sugerir): dvh descuenta la barra del navegador, que
-     con vh dejaba el fondo fuera de la vista, y Cerrar queda pegado abajo. */
-  .ovcard.alta{overflow:auto; padding-bottom:0; max-height:82vh; max-height:min(82dvh, calc(100dvh - 110px));}
-  .btn.cerrarfijo{position:sticky; bottom:14px; z-index:1; background:#12331a; margin-bottom:14px;
-                  box-shadow:0 0 0 14px #12331a;}
-  .cerrarfijo.dos{position:sticky; bottom:0; z-index:1; background:#12331a; padding:10px 0 14px;}
-  /* Ejercicio en dos tiempos */
-  #rsOk{width:100%; margin-bottom:8px;}
-  @media (orientation:landscape) and (max-height:480px){
-    .cerrarfijo.dos:has(#rsOk){display:flex; gap:8px;}
-    #rsOk{width:auto; flex:1; margin:0;}
-    .cerrarfijo.dos .btnrow{flex:2; flex-wrap:nowrap;}
-    .cerrarfijo.dos .btn{min-width:0; padding:8px 6px; font-size:.76rem;}
-  }
-  .manoresp{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0;}
-  .fichaop{background:transparent; border:2px solid transparent; border-radius:10px; padding:6px; min-width:44px; min-height:44px;
-           display:inline-flex; align-items:center; justify-content:center;}
-  .fichaop.on{border-color:var(--gold); background:rgba(255,209,102,.18);}
-  .fichaop:disabled{opacity:.4;}
-  .btn.sec{font-weight:600; font-size:.8rem;}
-  .btn.volverej{padding:6px 10px; margin-bottom:6px;}
   .opcionia ~ details summary{font-size:.8rem; padding:8px 0; cursor:pointer;}
   .opcionia{border-top:1px solid rgba(255,255,255,.14); padding:8px 0; font-size:.82rem;}
   .opcionia .rotulo, .row .rotulo{color:var(--gold); font-size:.7rem; font-weight:800;}
   .razon{font-size:.76rem; margin-top:4px;}
   .razon .fuente{display:block; color:var(--dim); font-size:.68rem;}
-  /* El aviso "gira el teléfono" ya no se usa: en vertical hay layout propio.
-     El nodo sigue en el HTML pero no se muestra nunca. */
-  #rotateHint{display:none !important;}
-
-  /* ===================== MESA EN VERTICAL (móvil) =====================
-     Solo entra en pantallas altas y estrechas; el horizontal no se toca.
-     La mesa es la MISMA que en horizontal (Norte arriba, Oeste | tablero |
-     Este, Sur abajo): aquí solo se encogen las fichas para que todo quepa en
-     el ancho de un teléfono. El serpenteo de la cadena se adapta solo:
-     fillBoardChain() mide la ficha real y está enganchado al resize.
-     Geometría (padding p, mitad h): acostada (2h+2+2p+2) x (h+2p+2). */
-  @media (orientation:portrait) and (max-width:820px){
-
-    /* la barra ocupa dos filas: que no tape el título de los paneles largos */
-    .ovcard.alta{max-height:min(82dvh, calc(100dvh - 176px));}
-
-    /* --- rivales (Norte, Este, Oeste): fichas chicas, boca abajo o no --- */
-    #simGame .band.norte, #simGame .band.este, #simGame .band.oeste{padding:4px 3px; gap:2px;}
-    /* Hueco generoso: en paso a paso se toca la ficha del asiento con el
-       turno esté donde esté, y con 24px de canto un hueco de 3-4px deja el
-       dedo a caballo entre dos fichas. Sobra sitio: 7 de pie en Norte son
-       7·24+6·10 = 228px de 358; 7 acostadas en un lateral, 216px de ~450. */
-    #simGame .band.norte .hand{gap:10px;}
-    #simGame .band.este .handv, #simGame .band.oeste .handv{gap:8px;}
-    #simGame .band.norte .domino.back,
-    #simGame .band.este  .domino.back,
-    #simGame .band.oeste .domino.back{width:30px; height:19px;}
-    #simGame .band.norte .domino.back.vert,
-    #simGame .band.este  .domino.back.vert,
-    #simGame .band.oeste .domino.back.vert{width:19px; height:30px;}
-    /* destapadas (su turno o "Ver todas"): 42x24 acostada, 24x42 de pie */
-    #simGame .band.norte .domino.md,
-    #simGame .band.este  .domino.md,
-    #simGame .band.oeste .domino.md{padding:3px; border-radius:6px;}
-    #simGame .band.norte .domino.md .half,
-    #simGame .band.este  .domino.md .half,
-    #simGame .band.oeste .domino.md .half{width:16px; height:16px; padding:2px;}
-    #simGame .band.norte .domino.md .pip,
-    #simGame .band.este  .domino.md .pip,
-    #simGame .band.oeste .domino.md .pip{width:3px; height:3px;}
-    #simGame .band.norte .domino.md .divider,
-    #simGame .band.este  .domino.md .divider,
-    #simGame .band.oeste .domino.md .divider{height:16px;}
-    #simGame .band.norte .domino.md.vert .divider,
-    #simGame .band.este  .domino.md.vert .divider,
-    #simGame .band.oeste .domino.md.vert .divider{width:16px; height:2px;}
-    #simGame .band.norte .star,
-    #simGame .band.este  .star,
-    #simGame .band.oeste .star{font-size:.75rem; top:-7px; left:-5px;}
-    /* La etiqueta lateral ("RI · Oeste · 7·31p") es más ancha que la columna
-       de fichas: en horizontal es ella la que fija el ancho de la columna
-       (~110px), y dos columnas así no dejan tablero. Aquí va un trozo por
-       línea (RI / Oeste / 7·31p), que cabe con cualquier letra del sistema. */
-    #simGame .band.este .lbl, #simGame .band.oeste .lbl{
-      white-space:nowrap; width:52px; text-align:center;
-      line-height:1.2; letter-spacing:0; font-size:.64rem;
-    }
-    #simGame .band.este .lbl .lt, #simGame .band.oeste .lbl .lt{display:block;}
-    #simGame .band.este .lbl .ls, #simGame .band.oeste .lbl .ls{display:none;}
-    #simGame .band.norte .lbl{font-size:.6rem; letter-spacing:.5px;}
-
-    /* --- tablero: fichas de la cadena a 40x23 (dobles 23x40). Las mismas
-           medidas valen para las fichas del reparto (montón y bandas), que
-           reparto.js pinta con la clase .sm fuera de .board: sin esto, en
-           vertical el montón iba a 3 por fila y desbordaba un contenedor que
-           lleva touch-action:pinch-zoom (no se desplaza con un dedo). --- */
-    /* .dcenter es contenedor con scroll y viene centrado: si algo desborda
-       (teléfono más angosto, reparto con el montón lleno), 'center' parte el
-       exceso por los dos lados y la mitad de arriba queda fuera del rango
-       desplazable. 'safe' hace que al desbordar se alinee al principio. */
-    #simGame .dcenter{padding:4px; gap:6px; justify-content:safe center;}
-    #simGame .dcenter .banner{font-size:.72rem; padding:3px 8px;}
-    /* que la cadena pueda usar todo el alto que haya; si aun así no cabe, rueda */
-    #simGame .dcenter .board{max-height:none; flex:0 1 auto; min-height:0;}
-    #simGame .brow{min-height:23px;}
-    #simGame .board .domino.sm,               #simGame .dealtile .domino.sm{padding:3px; border-radius:5px;}
-    #simGame .board .domino.sm .half,         #simGame .dealtile .domino.sm .half{width:15px; height:15px; padding:2px;}
-    #simGame .board .domino.sm .pip,          #simGame .dealtile .domino.sm .pip{width:3px; height:3px;}
-    #simGame .board .domino.sm .divider,      #simGame .dealtile .domino.sm .divider{height:15px;}
-    #simGame .board .domino.sm.vert .divider, #simGame .dealtile .domino.sm.vert .divider{width:15px; height:2px;}
-
-    /* --- tu mano (Sur): más chica que en horizontal (39x64), 34x58, que
-           sigue siendo cómoda para tocar y arrastrar --- */
-    #simGame .band.sur{padding:5px 4px 4px;}
-    #simGame .band.sur .domino.md .half{width:22px; height:22px;}
-    #simGame .band.sur .domino.md .pip{width:4px; height:4px;}
-    #simGame .band.sur .domino.md .divider{height:20px;}
-    #simGame .band.sur .domino.md.vert .divider{width:20px; height:2px;}
-    #simGame .band.sur .lbl{font-size:.62rem;}
-  }
-
-  /* ===================== MESA EN HORIZONTAL BAJITA =====================
-     Siete fichas destapadas a tamaño normal en un lateral no caben en el alto
-     de un teléfono: la columna desbordaba y su etiqueta (RI · Oeste · 7·44p)
-     quedaba debajo de la barra. Mismas medidas que en vertical, solo aquí. */
-  @media (orientation:landscape) and (max-height:480px){
-    #simGame .band.este .handv, #simGame .band.oeste .handv{gap:6px;}
-    #simGame .band.este .domino.md, #simGame .band.oeste .domino.md{padding:3px; border-radius:6px;}
-    #simGame .band.este .domino.md .half, #simGame .band.oeste .domino.md .half{width:16px; height:16px; padding:2px;}
-    #simGame .band.este .domino.md .pip, #simGame .band.oeste .domino.md .pip{width:3px; height:3px;}
-    #simGame .band.este .domino.md .divider, #simGame .band.oeste .domino.md .divider{height:16px;}
-  }
