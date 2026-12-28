@@ -108,6 +108,28 @@ console.log("Encabezado, como lo define Andy: la septima del palo");
   const des = ver(mano, con.concat([c(2, "4-5", "I"), c(3, "2-4", "I"), c(0, "2-2", "I"), c(1, "1-2", "I")].slice(0, 3)).concat([pasa(1), c(2, "0-6", "D")])).l;
   eq("pero jugar luego del otro lado si", des.find(x => x.ficha === "4-5").cabeza.cuadra, false);
 }
+console.log("Las señales de Andy al marcar, encabezado");
+{
+  const C = require("../conocimiento.js");
+  // el 5-5 jugado y el 4-5 en mi mano: puntas 5 y 0
+  const h = [j(1, "5-5", null, "SPP"), j(2, "0-5", "D", "SPP"), j(3, "1-5", "I", "SPP"), j(0, "1-2", "I", "SPP"), j(1, "2-5", "I", "SPP"), j(2, "3-5", "I", "SPP"), j(3, "3-3", "I", "SPP"), j(0, "3-6", "I", "SPP"), j(1, "5-6", "I", "SPP"), j(2, "2-3", "I", "SPP")].slice(0, 9).concat([pasa(2), pasa(3)]);
+  const marca = (mano, f, castiga, genera, larga, sistema) => {
+    const e = mesa(["1-2", "3-6"].concat(mano), h, 1, { 0: sistema || "clasico", 1: "combinado", 2: "combinado", 3: "combinado" });
+    if (larga) e.larga = true;
+    const p = C.pensadaSugerida(e, { ficha: f, castiga: castiga, genera: genera }, e.secuencia);
+    return p && [p.marca, !!p.larga, !!p.aviso];
+  };
+  const fuerte = ["4-5", "4-4", "2-4", "3-4", "1-1"], floja = ["4-5", "1-1", "2-2", "6-6", "1-6"], tiene = ["4-5", "0-1", "2-2", "6-6", "1-6"];
+  eq("me voy y me gusta el 4: SPP", marca(fuerte, "4-5", 5, 4), ["SPP", false, false]);
+  eq("me voy y no me gusta: CPP", marca(floja, "4-5", 5, 4), ["CPP", false, false]);
+  eq("me voy teniendo del otro lado: avisa", marca(tiene, "4-5", 5, 4), ["CPP", false, true]);
+  eq("por el otro lado, si existe la larga: larga", marca(tiene, "0-1", 0, 1, true), ["CPP", true, false]);
+  eq("si no existe, lo de su sistema", marca(tiene, "0-1", 0, 1, false), ["SPP", false, false]);
+  eq("quien no marca sigue sin marcar", marca(fuerte, "4-5", 5, 4, true, "ninguno"), null);
+  const lee = x => C.leerPensadas(mesa(["1-2", "3-6", "0-0", "1-1", "2-2", "6-6", "4-4"], h.slice(0, 9).concat([x]), 1, comb).secuencia, comb, { yo: 0 });
+  const l = lee(j(2, "4-5", "I", "SPP")), n = l.notas[l.notas.length - 1];
+  t("quien lo lee cuenta con su fuerza en el 4, sin deducir si es clasico o moderno", l.por[2].fuerte.get(4) === 1 && n.cabeza.tipo === "sale" && !n.deducida);
+}
 console.log("Tras jugar");
 {
   const e = mesa(["3-6", "0-3", "0-6", "3-4", "5-6", "2-5", "1-1"], [j(0, "3-6"), pasa(1), j(2, "2-3", "I"), j(3, "1-2", "I")], 0);

@@ -162,7 +162,7 @@ const Intentos = (function () {
     const pos = E.posicionEjercicio(ej);
     const j = d.clave ? jugadasPosibles(pos.manos[ej.jugador], pos.ends).find(x => x.clave === d.clave) : null;
     if (d.clave && !j) return null;                       // no es una jugada posible
-    return {
+    const i = {
       version: VERSION,
       id: d.id,
       ejercicio_id: ej.id,
@@ -181,6 +181,8 @@ const Intentos = (function () {
       segundos: d.segundos === undefined ? null : d.segundos,
       etiquetas: etiquetasDe(ej),
     };
+    if (i.pensada === "CPP" && d.larga) i.larga = true;
+    return i;
   }
 
   /* ---------- como lo resolvieron otros ----------

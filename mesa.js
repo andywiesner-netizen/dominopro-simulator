@@ -12,7 +12,7 @@ const mesa=$("#mesa"), barraEl=$("#barra");
 
 /* ---- ajustes, recordados en este dispositivo ---- */
 const CLAVE_AJUSTES="mesa_ajustes_v1";
-const aj={marcas:"siempre",ritmo:true,vista:false,todos:false,estrella:false,sale:"r"};
+const aj={marcas:"siempre",ritmo:true,vista:false,todos:false,estrella:false,larga:true,sale:"r"};
 try{
   const g=JSON.parse(localStorage.getItem(CLAVE_AJUSTES)||"{}");
   Object.keys(aj).forEach(k=>{if(typeof g[k]===typeof aj[k])aj[k]=g[k];});
@@ -39,7 +39,7 @@ function escena(){
   const mio=!pos.fin&&pos.current===yo&&!!pos.m[yo];
   return {partida,n,pos,yo,mio,legales:mio?Tablero.jugadasDe(pos,yo):[]};
 }
-const nombre=p=>ej?LET[p]:ROLE[p];
+const nombre=p=>ej?(ej.e.taller?"ABCD":LET)[p]:ROLE[p];
 // a los lados, en pantalla chica, el nombre entero no cabe
 const corto=p=>p%2&&(innerWidth<700||innerHeight<=520)?["","Der.","","Izq."][p]:ROLE[p];
 const ultima=pos=>{for(let i=pos.hist.length-1;i>=0;i--)if(!pos.hist[i].paso)return i;return -1;};
@@ -124,7 +124,7 @@ function pinta(){
     const p=(fijo+d)%4,e=$("#s"+d),mano=pos.m[p];
     const ve=mano&&!ej&&(aj.vista||pos.fin||(aj.todos&&pos.current===p));
     const h=pos.hist.filter(x=>x.jugador===p).pop();
-    const quien=ej?LET[p]:corto(p);
+    const quien=ej?nombre(p):corto(p);
     e.className="seat"+(!pos.fin&&pos.current===p?" turno":"");
     e.innerHTML=`<b>${quien}${pos.fin&&mano&&mano.length?" · "+puntos(mano):""}</b><div class="fs">${ve?mano.map(k=>`<span class="cara">${ficha(...num(k),d===2)}</span>`).join("")
       :'<i class="dorso"></i>'.repeat(pos.fichas[p])}</div>${h&&h.paso?"<small>pasó</small>":""}`;
@@ -182,7 +182,7 @@ function barra(s){
     return ponBarra(grupo(boton("volver","Volver"))+`<span id="tit">${htmlSeguro(ej.e.titulo||"Ejercicio")}</span>`+(ej.intento
       ?grupo(vistas().map(v=>`<button data-ve="${v.id}" aria-pressed="${v.id===ej.ve}">${v.nom}</button>`).join(""),'role="group" aria-label="Ver en la mesa"')+
         grupo(boton("porque","Por qué")+boton("repetir","Repetir")+mover)
-      :(ej.marca?pensadas(["CPP","SPP"]):"")+grupo(boton("responder","Responder",lista,lista)+boton("nose","No sé")+boton("sugerir","Sugerir",!!ej.ia))+grupo(mover)));
+      :(ej.marca?pensadas(["SPP","CPP"].concat(aj.larga||ej.e.solucion.larga?["larga"]:[])):"")+grupo(boton("responder","Responder",lista,lista)+boton("nose","No sé")+boton("sugerir","Sugerir",!!ej.ia))+grupo(mover)));
   }
   const t=juego.partida.jugadas.length,ico=(a,tit,on,d)=>`<button ${a} title="${tit}" aria-label="${tit}"${on?"":" disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
   const robot=!pos.fin&&!mio&&!!pos.m[pos.current];
@@ -192,7 +192,7 @@ function barra(s){
       `<button data-b="historial" class="cuenta" title="Historial" aria-label="Jugada ${n} de ${t}. Ver el historial"><span>${n}<span class="de"> de </span>${t}</span></button>`+
       ico(`data-ir="${n+1}"`,"Adelante",n<t||robot,ICO.sig)+ico('data-b="reproduce"',rep?"Parar":"Reproducir la mano",n<t,rep?ICO.parar:ICO.rep)+
       ico(`data-ir="${t}"`,"Al final",n<t,ICO.fin),'id="nav"')+
-    pensadas(["auto","SPP","CPP","larga"])+
+    pensadas(["auto","SPP","CPP"].concat(aj.larga?["larga"]:[]))+
     grupo(accion+boton("analisis","Análisis")+boton("partidas","Partidas")+boton("ejercicios","Ejercicios")+boton("marcas","Marcas")+boton("mesa","Mesa")));
 }
 
@@ -229,14 +229,14 @@ function consejo(partida,n,p){
   const e=estadoPara(partida,n,p),s=e&&sugerirJugada(e);
   if(!s)return null;
   const r=s.recomendada;
-  return {ficha:norm(...num(r.ficha)),lado:e.ends?(r.punta==="I"?"I":"D"):null,pensada:s.pensada?s.pensada.marca:null,
+  return {ficha:norm(...num(r.ficha)),lado:e.ends?(r.punta==="I"?"I":"D"):null,pensada:s.pensada?s.pensada.marca:null,larga:!!(s.pensada&&s.pensada.larga),
           texto:(s.razones||[]).slice(0,2).map(x=>x.texto).join("; "),s:s};
 }
 function eligeRobot(pos){
   const p=pos.current;
   if(!Tablero.jugadasDe(pos,p).length)return {jugador:p,pase:true};
   const c=consejo(juego.partida,juego.n,p);
-  return {jugador:p,ficha:c.ficha,lado:c.lado,pensada:c.pensada};
+  return {jugador:p,ficha:c.ficha,lado:c.lado,pensada:c.pensada,larga:c.larga};
 }
 
 /* ---- el paso del tiempo ---- */
@@ -292,8 +292,8 @@ function toca(k){
 }
 function eligePunta(lado){
   const x=sug||{ficha:sel.ficha,lado:lado||null};
-  if(ej){if(sug&&sug.pensada)pen=sug.pensada;sel={ficha:x.ficha,lado:x.lado||null};sug=null;return pinta();}
-  if(sug&&sug.pensada&&pen==="auto")return juega(x,sug.pensada);
+  if(ej){if(sug&&sug.pensada)pen=sug.larga?"larga":sug.pensada;sel={ficha:x.ficha,lado:x.lado||null};sug=null;return pinta();}
+  if(sug&&sug.pensada&&pen==="auto")return juega(x,sug.larga?"larga":sug.pensada);
   juega(x);
 }
 /* ---- o arrastrarla a la mesa: sobre una de las dos puntas, si hay dos ---- */
@@ -331,6 +331,7 @@ document.addEventListener("pointermove",ev=>{
 function nuevaMano(manos,salidor){
   ponerJuego(desdeEstado({hands:manos.map(m=>new Set(m)),hist:[]},
     {salidor:salidor,sistemas:sistemas,convenio:convenioMesa,modo:"simulador",id:nuevoId(),fecha:ahoraISO()}),0);
+  if(aj.larga)juego.partida.larga=true;
   limpia();pausa=false;
 }
 const quienSale=()=>aj.sale==="r"?Math.floor(Math.random()*4):+aj.sale;
@@ -356,13 +357,13 @@ function recogeVivo(){
 
 /* ================= EJERCICIOS EN LA MESA ================= */
 function ejercicio(id,ids){
-  const e=leerEjercicios().find(x=>x.id===id);
+  const e=todosEjercicios().find(x=>x.id===id);
   if(!e)return;
   if(!manoDeEjercicio(e)){toast("No se conoce la mano de quien resuelve");return;}
   const pos=posicionEjercicio(e),yo=SEAT_DE(e.jugador);
   limpia();$("#toast").hidden=true;
-  ej={e:e,ids:ids||leerEjercicios().map(x=>x.id),yo:yo,ia:Intentos.opcionesIA(e),inicio:Date.now(),pidio:false,intento:null,ve:null,
-      marca:pos.ends?pos.sistemas[yo].sistema!=="ninguno":pos.convenio!=="ninguna"};
+  ej={e:e,ids:ids||todosEjercicios().map(x=>x.id),yo:yo,ia:Intentos.opcionesIA(e),inicio:Date.now(),pidio:false,intento:null,ve:null,
+      marca:!!e.solucion.pensada||e.taller?!!e.solucion.pensada:pos.ends?pos.sistemas[yo].sistema!=="ninguno":pos.convenio!=="ninguna"};
   const op=escena().legales;
   if(op.length===1)sel=op[0];
   if($("#panel").hidden)ciclo();else clearPanel();
@@ -372,7 +373,7 @@ function responde(x){
   const pos=escena().pos,autor=autorLocal();
   const numero=leerIntentos().filter(i=>i.ejercicio_id===ej.e.id&&i.autor_id===autor).length+1;
   const intento=Intentos.crear(ej.e,{id:idNuevo("i-"),autor_id:autor,fecha:ahoraISO(),numero:numero,
-    clave:x?claveDe(pos,x):null,pensada:pen==="auto"?null:pen,pidio_recomendacion:ej.pidio,
+    clave:x?claveDe(pos,x):null,pensada:pen==="auto"?null:pen==="larga"?"CPP":pen,larga:pen==="larga",pidio_recomendacion:ej.pidio,
     recomendada:ej.ia&&ej.ia.recomendada,segundos:Math.round((Date.now()-ej.inicio)/1000)});
   if(!intento)return;
   guardarIntento(intento);
@@ -384,12 +385,12 @@ function vistas(){
   // lo anotado como error o dudoso no se presenta como solucion
   const vd=(ej.e.partida.jugadas[ej.e.n-1]||{}).veredicto,mala=vd==="error"||vd==="dudosa";
   if(i.ficha){
-    const misma=i.clave===claveDe(pos,sol);
-    r.push({id:"tu",nom:"La tuya",ficha:i.ficha,lado:i.lado,pensada:i.pensada,
+    const misma=i.clave===claveDe(pos,sol),admitida=(sol.tambien||[]).some(x=>i.clave===claveDe(pos,x));
+    r.push({id:"tu",nom:"La tuya",ficha:i.ficha,lado:i.lado,pensada:i.pensada,larga:i.larga,
       texto:mala?(misma?`Es la que se jugó, anotada como ${vd}.`:`Lo que se jugó está anotado como ${vd}.`)
-        :!misma?"El autor jugó otra.":!sol.pensada||!i.pensada||i.pensada===sol.pensada?"Coincide con la del autor.":"Misma ficha que el autor; cambia la pensada."});
+        :admitida?"El autor también la admite.":!misma?"El autor jugó otra.":!sol.pensada||!i.pensada||marcaDe(i)===marcaDe(sol)?"Coincide con la del autor.":"Misma ficha que el autor; cambia la pensada."});
   }
-  r.push({id:"autor",nom:mala?"Lo jugado":"La del autor",ficha:sol.ficha,lado:sol.lado,pensada:sol.pensada,
+  r.push({id:"autor",nom:mala?"Lo jugado":"La del autor",ficha:sol.ficha,lado:sol.lado,pensada:sol.pensada,larga:sol.larga,
     texto:(mala?`Anotada como ${vd}. `:"")+(frase(ej.e.explicacion)||"Es la jugada que se hizo en la partida.")});
   const o=ej.ia&&ej.ia.opciones[0];
   if(o){
@@ -414,6 +415,7 @@ function panelMesa(){
     <h3>Cómo informan</h3>
     <label class="campo">Convenio de salida <select class="txtcampo" id="mConv">${opciones(Object.fromEntries(SALIDAS.map(x=>[x,mayus(TXT_SALIDA[x])])),conv)}</select></label>
     ${[0,1,2,3].map(p=>`<label class="campo">Sistema: ${ROLE[p]} <select class="txtcampo" data-sis="${p}">${opciones(Object.fromEntries(SISTEMAS.map(x=>[x,mayus(NOMBRE_SIS[x])])),cfgEn(p).sistema)}</select></label>`).join("")}
+    ${casilla("larga","Existe la pensada larga","Aparece junto a SPP y CPP. Los demás la usan si están encabezados y juegan por el otro lado.")}
     <h3>Estudiar</h3>
     <div class="btnrow"><button class="btn" id="mProb">Probabilidad de ganar</button><button class="btn" id="mMasiva">Simular muchas rondas</button>
       <button class="btn" id="mTorneo">Torneo de sistemas</button><button class="btn" id="mVivo">Asistente en vivo</button></div>`);
@@ -421,7 +423,9 @@ function panelMesa(){
   $("#mMano").onclick=()=>{ej=null;Reparto.abre();clearPanel();};
   $("#mSale").onchange=ev=>{aj.sale=ev.target.value;guardaAjustes();};
   $("#mFin").onclick=()=>{hastaElFinal();clearPanel();};
-  document.querySelectorAll("#dpanel [data-aj]").forEach(c=>c.onchange=()=>{aj[c.dataset.aj]=c.checked;sel=sug=null;guardaAjustes();pinta();});
+  document.querySelectorAll("#dpanel [data-aj]").forEach(c=>c.onchange=()=>{aj[c.dataset.aj]=c.checked;sel=sug=null;
+    if(c.dataset.aj==="larga"){if(pen==="larga")pen="auto";if(!juego.soloLectura)juego.partida.larga=aj.larga;}
+    guardaAjustes();pinta();});
   // cambia la mano de la mesa (si es tuya) y las que vengan
   $("#mConv").onchange=ev=>{convenioMesa=ev.target.value;if(!juego.soloLectura)juego.partida.convenio=convenioMesa;guardaAjustes();sug=null;pinta();};
   document.querySelectorAll("#dpanel [data-sis]").forEach(s=>s.onchange=()=>{
@@ -455,7 +459,7 @@ function panelFicha(i,respuesta){
   const fija=ej||juego.soloLectura;
   dpanel(j.ficha,`${respuesta===undefined?"":`<p><b>${!respuesta?"Era "+marcaDe(j):respuesta===marcaDe(j)?"Correcto: "+marcaDe(j):"No: era "+marcaDe(j)}.</b></p>`}
     <p>La jugó <b>${nombre(p)}</b> en la jugada ${i+1}, ${marcaDe(j)||"sin marca"}. ${queInforma(s.partida,i+1)}</p>
-    ${fija?"":`<p>Si no estás de acuerdo con la pensada, cámbiala:</p><div class="pest" role="group" aria-label="Pensada">${["SPP","CPP","CPP larga",""].map(v=>`<button data-cambia="${v}" aria-pressed="${marcaDe(j)===v}">${v||"Sin marca"}</button>`).join("")}</div>`}
+    ${fija?"":`<p>Si no estás de acuerdo con la pensada, cámbiala:</p><div class="pest" role="group" aria-label="Pensada">${["SPP","CPP",...(aj.larga||j.larga?["CPP larga"]:[]),""].map(v=>`<button data-cambia="${v}" aria-pressed="${marcaDe(j)===v}">${v||"Sin marca"}</button>`).join("")}</div>`}
     ${ej?"":`<div class="btnrow grow"><button class="btn" id="fIr">Ir a esta jugada</button><button class="btn" id="fAnota">${juego.soloLectura?"Ver la anotación":"Anotar y comparar"}</button></div>`}`);
   document.querySelectorAll("#dpanel [data-cambia]").forEach(b=>b.onclick=()=>{
     j.pensada=b.dataset.cambia.slice(0,3)||null;

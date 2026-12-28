@@ -34,6 +34,7 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 | Suite | Qué cubre |
 |---|---|
 | `analisis.test.js` | qué se deduce de lo jugado, los pases y las pensadas, contra las manos reales |
+| `taller.test.js` | los ejemplos del Taller que trae la app |
 | `clasificacion.test.js` | ejes, temas y filtros de la clasificación |
 | `combinado.test.js` | lectura del sistema combinado |
 | `creencia.test.js` | deducción del sistema que usa cada jugador |
@@ -70,7 +71,7 @@ paneles. Los paneles se cierran con ESC y se arrastran por el título.
   palo que está en una punta) y qué cuenta su pensada. No cambia el sugeridor ni cómo juegan los otros tres.
 - La pensada puede ser SPP, CPP o **Larga**. La larga se guarda como una CPP con
   `larga: true` («CPP larga» en texto): los sistemas la leen como CPP y el
-  análisis añade lo que dice de más.
+  análisis añade lo que dice de más. Se puede quitar en «Mesa».
 - **Marcas**: cuándo se ven CPP y SPP (siempre, hasta la siguiente jugada o
   nunca, para practicar la retención) y si se juega al ritmo de la pensada. Los
   tiempos están en `Tablero.RITMO`, en `tablero.js`.
@@ -109,6 +110,7 @@ respuestas de otras personas; hoy, sin nube, no las hay.
 - `nube.js` — compartir una partida dentro del enlace; hoy sin servidor.
 - `tablero.js` — la mano en la mesa como partida más cursor, el ritmo y la colocación de la cadena; sin pantalla.
 - `analisis.js` — lo que se puede deducir desde un asiento y los repartos posibles; sin pantalla. `panel-analisis.js` lo muestra.
+- `taller.js` — los ejemplos de la presentación de Práctica, como ejercicios.
 - `ui.js` — paneles, biblioteca, ejercicios y asistente en vivo.
 - `reparto.js` — reparto a mano sobre la mesa.
 - `mesa.js` — la mesa y su barra: jugar, navegar, reproducir y resolver ejercicios. Se carga el último y arranca la app.

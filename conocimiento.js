@@ -505,6 +505,8 @@ function creenciaSistemas(secuencia, pases) {
       if (s.jugador !== j) return;
       const esSalida = s.castiga === null || s.castiga === undefined;
       if (esSalida) return;                       // la salida la manda el convenio
+      // encabezado se marca igual con todos los sistemas: no distingue nada
+      if (s.pensada && _cabezaEnSecuencia(sec.filter(x => (x.orden || 0) < (s.orden || 0)).map(x => x.ficha), s)) return;
       const despues = sec.filter(x => x.jugador === j && (x.orden || 0) > (s.orden || 0));
       const pd = pas.filter(x => x.jugador === j && (x.orden || 0) > (s.orden || 0));
       let ev;
@@ -606,7 +608,7 @@ function leerPensadas(secuencia, sistemas, opciones) {
   const puestas = { 0: 0, 1: 0, 2: 0, 3: 0 };
   let duenoPunta = [null, null];
 
-  (secuencia || []).forEach(s => {
+  (secuencia || []).forEach((s, indice) => {
     const cfg = configJugador((sistemas || {})[s.jugador]);
     const t = ficha(s.ficha);
     const esSalida = s.castiga === null || s.castiga === undefined;
@@ -639,6 +641,20 @@ function leerPensadas(secuencia, sistemas, opciones) {
     const deduce = !!cre || (cfg.sistema === "combinado" && !sis);
 
     let n = null, dice = null, opcs = null, coinciden = false;
+    const cabeza = esSalida ? null : _cabezaEnSecuencia(secuencia.slice(0, indice).map(x => x.ficha), s);
+    if (cabeza) {
+      if (cabeza.tipo === "larga") dice = "penso largo y dejo el " + cabeza.v;
+      else {
+        n = cabeza.da;
+        if (s.pensada === "SPP") anota(s.jugador, "fuerte", n, 1);
+        dice = "se fue de la cabeza del " + cabeza.v + (s.pensada === "SPP" ? " y le gusta el " : " y no le gusta el ") + n;
+      }
+      notas.push({ jugador: s.jugador, ficha: s.ficha, pensada: s.pensada, sistema: null,
+                   sistemaDeclarado: cfg.sistema, creencia: null, convencion: null, esSalida: false, deducida: false,
+                   opciones: null, coinciden: true, avance: +avance.toFixed(3), dominio: dominio,
+                   numero: n, dice: dice, cabeza: cabeza });
+      tras(); return;
+    }
 
     if (esSalida && convenioMesa(cfg) === "calidad") {
       por[s.jugador].juego = s.pensada === "SPP" ? "bueno" : "malo";
@@ -816,6 +832,39 @@ function sistemaPorDoctrina(secuencia, yo, cfg) {
            motivo: porMando ? porTiempo + " y " + porMando : porTiempo };
 }
 
+/* ---------- ENCABEZADO (Andy) ----------
+   Tener la septima ficha de un palo que esta en una punta. Vale tambien con el
+   doble y la ultima, y si el doble sigue fuera: al jugar la ultima, se ahorca.
+   puestas = fichas ya en la mesa. Devuelve la que encabeza y el doble si aun
+   no se ha jugado, o null si quedan mas. */
+function cabezaDe(puestas, v) {
+  const ya = new Set((puestas || []).map(f => nombreFicha(ficha(f)))), fuera = [];
+  for (let k = 0; k <= 6; k++) if (k !== v && !ya.has(nombreFicha(k < v ? [k, v] : [v, k]))) fuera.push(nombreFicha(k < v ? [k, v] : [v, k]));
+  const d = v + "-" + v, doble = !ya.has(d);
+  if (fuera.length > 1 || (!fuera.length && !doble)) return null;
+  return { v: v, ficha: fuera[0] || d, doble: fuera.length && doble ? d : null };
+}
+/* La jugada de quien pudo estar encabezado. Solo mira la mesa:
+     sale   se fue de la cabeza: jugo la ultima del palo (SPP o pensada corta)
+     larga  penso largo y jugo por el otro lado, con una cabeza en la otra punta
+   castiga y otra son las dos puntas antes de jugar. */
+function jugadaDeCabeza(puestas, f, castiga, otra, larga) {
+  if (castiga === null || castiga === undefined || otra === null || otra === undefined || castiga === otra) return null;
+  const t = ficha(f), k = nombreFicha(t);
+  if (larga) {
+    const c = cabezaDe(puestas, otra);
+    return c && c.ficha !== k ? { tipo: "larga", v: otra, ficha: c.ficha, doble: c.doble } : null;
+  }
+  const c = cabezaDe(puestas, castiga), da = t[0] === castiga ? t[1] : t[0];
+  if (!c || c.ficha !== k || da === castiga || da === otra) return null;
+  return { tipo: "sale", v: castiga, otra: otra, da: da, ficha: k, doble: c.doble };
+}
+/* lo mismo, desde una jugada de la secuencia y lo que habia antes */
+function _cabezaEnSecuencia(antes, s) {
+  return !s.ends || !s.punta ? null
+    : jugadaDeCabeza(antes, s.ficha, s.castiga, s.ends[s.punta === "I" ? 1 : 0], s.larga);
+}
+
 /* ---------- la pensada que acompana a la jugada ----------
    En esta escuela la ficha y la pensada son UNA sola decision: no basta con
    decir que ficha, hay que decir si se juega CPP o SPP y, en combinado, con
@@ -829,6 +878,30 @@ function pensadaSugerida(estado, m, secuencia) {
   const convenio = convenioSalida(estado.convenio, cfg);
   const esSalida = !m || m.castiga === null || m.castiga === undefined;
   if (esSalida ? convenio === "ninguna" : cfg.sistema === "ninguno") return null;
+
+  /* Encabezado, la pensada dice lo de Andy, con cualquier sistema:
+       larga por el otro lado  -> no me interesa jugar la cabeza;
+       me voy de la cabeza SPP -> no tengo del otro lado y me gusta la que doy;
+       me voy de la cabeza CPP -> probablemente no tengo, y no me gusta.
+     "Me gusta" es tener fuerza en el numero que se da, como en moderno. */
+  if (!esSalida && estado.ends) {
+    const otra = estado.ends[0] === m.castiga ? estado.ends[1] : estado.ends[0];
+    const mias = fichas(estado.miMano), puestas = (secuencia || []).map(x => x.ficha);
+    const larga = estado.larga ? jugadaDeCabeza(puestas, m.ficha, m.castiga, otra, true) : null;
+    const base = { sistema: null, convencion: null, combinado: false, motivoSistema: null, aviso: null };
+    if (larga && mias.some(x => nombreFicha(x) === larga.ficha))
+      return Object.assign(base, { marca: "CPP", larga: true, cabeza: larga,
+        texto: "estás encabezado por el " + larga.v + " y juegas por el otro lado: dices que no te interesa jugar la cabeza" });
+    const sale = jugadaDeCabeza(puestas, m.ficha, m.castiga, otra, false);
+    if (sale) {
+      const gusta = analizarMano(estado.miMano, puestas).porPalo[sale.da].fuerza;
+      return Object.assign(base, { marca: gusta ? "SPP" : "CPP", cabeza: sale,
+        texto: "te vas de la cabeza del " + sale.v + ": dices que " + (gusta ? "no tienes " : "probablemente no tienes ") +
+          NOMBRE_PALO[sale.otra] + " y que " + (gusta ? "te gusta" : "no te gusta") + " el " + sale.da,
+        aviso: mias.some(x => tienePalo(x, sale.otra))
+          ? "sí tienes " + NOMBRE_PALO[sale.otra] + ": tu compañero entenderá que no" : null });
+    }
+  }
 
   // En combinado la doctrina elige con cual conviene jugarla: moderno al
   // principio y llevando la mano, clasico segun cierra y defendiendo.
@@ -1190,7 +1263,7 @@ function sugerirJugada(estado) {
 // Para poder probarlo con node fuera del navegador.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { analizarMano, asesorSalida, sugerirJugada, reconstruirMesa,
-                     pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
+                     cabezaDe, jugadaDeCabeza, pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
                      pesoModernoEn, PESOS_COMBINADO, pensadaSugerida, avanceYDominio,
                      creenciaSistemas, PRIOR_SISTEMA, FUERZA_EVIDENCIA, sistemaPorDoctrina,
                      convenioSalida, CONVENIO_DEFECTO, SISTEMAS, SALIDAS, ficha,

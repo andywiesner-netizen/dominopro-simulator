@@ -473,7 +473,7 @@ function pensadaAuto(partida,n,j){
   if(!est)return null;
   const cast=est.ends?est.ends[j.lado==="I"?0:1]:null,t=kt(j.ficha);
   const s=pensadaSugerida(est,{ficha:j.ficha,punta:j.lado,castiga:cast,genera:cast===null?null:t[0]===cast?t[1]:t[0]},est.secuencia);
-  return s?s.marca:null;
+  return s?s.larga?"larga":s.marca:null;
 }
 /* Salida con convenio "fuerza o calidad" cuando cada uno marcaria distinto:
    elige el jugador. Devuelve las dos marcas, o null si no hay que elegir. */
@@ -496,6 +496,9 @@ function queInforma(partida,n){
   const sis=configJugador((partida.jugadores||{})[j.jugador]).sistema,s=sis==="combinado"?j.sistema||sis:sis;
   const c=pos.ends[j.lado==="I"?0:1],t=kt(j.ficha),g=t[0]===c?t[1]:t[0];
   if(sis==="ninguno")return "";
+  const cab=jugadaDeCabeza(pos.secuencia.map(x=>x.ficha),j.ficha,c,pos.ends[j.lado==="I"?1:0],j.larga);
+  if(cab)return cab.tipo==="larga"?`Si estaba encabezado por el ${cab.v}, dice que no le interesa jugarlo.`
+    :`Se fue de la cabeza del ${cab.v}: dice si le gusta el ${cab.da} que da, y que no tiene ${NOMBRE_PALO[cab.otra]}.`;
   if(t[0]===t[1])return `Es un doble: habla del ${c}.`;
   return s==="clasico"?`En clásico habla del número que castiga: el ${c}.`
     :s==="moderno"?`En moderno habla del número que genera: el ${g}.`
@@ -505,6 +508,7 @@ function queInforma(partida,n){
 /* ---- lectura de pensadas para el panel de Sugerir ---- */
 // "moderno", "combinado → clásico", y en la salida tambien la convencion
 function etiquetaLectura(n){
+  if(n.cabeza)return "encabezado";
   // De un combinado ajeno no se sabe con cual jugo: por eso se deduce.
   // De una jugada propia sin anotar tampoco se supone: se dice que no consta.
   const sis=n.sistemaDeclarado==="combinado"
@@ -600,7 +604,7 @@ function frasePensada(s){
   const sis=p.combinado&&p.sistema?` en ${NOMBRE_SIS[p.sistema]}`
            :p.sistema?` (${NOMBRE_SIS[p.sistema]})`:"";
   const cola=p.combinado&&p.motivoSistema?`: ${p.texto}, y ${p.motivoSistema}`:`: ${p.texto}`;
-  return `${s.recomendada.ficha} ${punta}, <b>${p.marca}</b>${sis}${cola}`;
+  return `${s.recomendada.ficha} ${punta}, <b>${p.marca}${p.larga?" larga":""}</b>${sis}${cola}`;
 }
 const NOTA_COMBINADO="Combinado: generalmente moderno al principio y clásico al final, sin ser regla ni dogma.";
 function bloquePensada(s){
@@ -1309,6 +1313,11 @@ function guardarEjercicios(l){
   catch(e){ toast("No se pudo guardar: memoria llena"); return false; }
 }
 
+/* Los tuyos y los del Taller (taller.js), que vienen con la app: esos no se
+   guardan, no se borran y no se clasifican. */
+const quienResuelve=ej=>ej.taller?ej.taller.jugador:NOMBRE_ASIENTO[ej.jugador];
+const todosEjercicios=()=>EJERCICIOS_TALLER.concat(leerEjercicios());
+
 /* ---------- editor de clasificacion, reutilizable ----------
    pref distingue varios editores en el mismo panel. Los temas son casillas
    porque son varios; el resto, desplegables porque son uno. */
@@ -1423,24 +1432,25 @@ function manoHTML(fichas){
 /* Los marcados sirven para imprimir una hoja con ellos. */
 const ejMarcados=new Set();
 function htmlEjercicios(filtros){
-  const todos=leerEjercicios(),lista=filtrar(todos,filtros);
-  if(!todos.length)return `<p>Todavía no hay ejercicios. Juega una mano, y en la jugada que quieras guardar entra en «Guardar».</p>`;
-  return barraFiltros(todos,filtros)+(lista.slice().reverse().map(ej=>{
+  const todos=todosEjercicios(),lista=filtrar(todos,filtros);
+  return `<p class="muted">Los del Taller vienen con la app. Para hacer uno tuyo, juega una mano y, en la jugada que quieras, entra en «Guardar».</p>`+barraFiltros(todos,filtros)+(lista.filter(e=>!e.taller).reverse().concat(lista.filter(e=>e.taller)).map(ej=>{
       const r=resumenClasificacion(ej.clasificacion);
       return `<div class="item"><input type="checkbox" data-ejsel value="${ej.id}"${ejMarcados.has(ej.id)?" checked":""} aria-label="Marcar para imprimir">
         <div>${htmlSeguro(ej.titulo||"(sin título)")}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
         <button class="btn gold" data-ejres="${ej.id}">Resolver</button><button class="btn" data-ejver="${ej.id}">Solución</button>
-        <button class="btn" data-ejclas="${ej.id}">Clasificar</button><button class="btn" data-ejdel="${ej.id}">Borrar</button></div>`;
+        ${ej.taller?"":`<button class="btn" data-ejclas="${ej.id}">Clasificar</button><button class="btn" data-ejdel="${ej.id}">Borrar</button>`}</div>`;
     }).join("")||`<p>No hay ejercicios con esos filtros.</p>`)+
+    (hayFiltro(filtros)?"":MANOS_TALLER.map((m,i)=>`<div class="item"><div>${m.titulo}<small>Las cuatro manos, para jugarla</small></div><button class="btn" data-tmano="${i}">Jugar</button></div>`).join(""))+
     (lista.length?`<div class="btnrow"><button class="btn" id="ejImprimir">Imprimir hoja</button><button class="btn" id="ejTodos">Marcar todos (${lista.length})</button></div>`:"");
 }
 function conectaEjercicios(filtros){
-  const todos=leerEjercicios(),lista=filtrar(todos,filtros);
+  const todos=todosEjercicios(),lista=filtrar(todos,filtros);
   const cada=(attr,f)=>document.querySelectorAll(`#dpanel [data-${attr}]`).forEach(b=>b.onclick=()=>f(b.dataset[attr]||b.value,b));
   conectarFiltros(todos,filtros,panelEjercicios);
   cada("ejsel",(id,b)=>{if(b.checked)ejMarcados.add(id);else ejMarcados.delete(id);});
   cada("ejres",id=>Mesa.ejercicio(id,lista.map(e=>e.id)));
   cada("ejver",id=>verEjercicio(id,filtros));
+  cada("tmano",i=>{Mesa.nuevaMano(MANOS_TALLER[i].manos.map(m=>m.slice()),0);juego.partida.titulo=MANOS_TALLER[i].titulo;clearPanel();});
   cada("ejclas",id=>clasificarEjercicio(id,filtros));
   cada("ejdel",id=>{
     const ej=todos.find(e=>e.id===id);
@@ -1465,12 +1475,12 @@ function conectarFiltros(lista, filtros, refresca){
   });
 }
 function verEjercicio(id, filtros){
-  const ej=leerEjercicios().find(e=>e.id===id);
+  const ej=todosEjercicios().find(e=>e.id===id);
   if(!ej)return;
   const pos=posicionEjercicio(ej), mano=manoDeEjercicio(ej);
   dpanel(ej.titulo||"Ejercicio",`
     <div class="probpanel">${diagramaMesa(pos)}</div>
-    <div class="muted" style="margin-top:6px">Mano de ${NOMBRE_ASIENTO[ej.jugador]}:</div>
+    <div class="muted" style="margin-top:6px">Mano de ${quienResuelve(ej)}:</div>
     ${manoHTML(mano)}
     <div style="font-size:.8rem;margin-top:6px">${enunciadoEjercicio(ej)}</div>
     <div class="probpanel" style="margin-top:8px">
@@ -1524,8 +1534,9 @@ function opcionHTML(o,rotulo){
     ${o.pensadas.length?`<div class="razon">Pensada: ${marcaPensadas(o.pensadas)}</div>`:""}
   </div>`;
 }
-function cabeceraEjercicio(pos,yo){
+function cabeceraEjercicio(pos,yo,ej){
   const s=i=>NOMBRE_SIS[pos.sistemas[i].sistema];
+  if(ej.taller)return `<p class="muted">La lámina no dice con qué sistema juega cada uno.</p>`;
   return `<p class="muted">Tu sistema: ${s(yo)} · el de tu compañero: ${s((yo+2)%4)} · convenio de salida: ${TXT_SALIDA[pos.convenio]}</p>`;
 }
 function compararEjercicio(ej,intento,ia){
@@ -1549,15 +1560,15 @@ function compararEjercicio(ej,intento,ia){
   }
   const otros=Intentos.repartoDeOtros(leerIntentos(),ej.id,intento.autor_id);
   const pc=n=>Math.round(100*n/otros.total)+"%";
-  dpanel(ej.titulo||"Ejercicio",`${cabeceraEjercicio(pos,"SENO".indexOf(ej.jugador))}
+  dpanel(ej.titulo||"Ejercicio",`${cabeceraEjercicio(pos,"SENO".indexOf(ej.jugador),ej)}
     <div class="probpanel" style="margin-top:8px">
       <div class="muted">Tu respuesta</div>
-      <div style="font-weight:800">${mia?`${intento.ficha} ${intento.lado?NOMBRE_LADO[intento.lado]:"de salida"}${intento.pensada?", "+intento.pensada:""}`:"No sé, muéstrame"}</div>
+      <div style="font-weight:800">${mia?`${intento.ficha} ${intento.lado?NOMBRE_LADO[intento.lado]:"de salida"}${intento.pensada?", "+marcaDe(intento):""}`:"No sé, muéstrame"}</div>
       <div style="margin-top:2px">${veredicto}</div>
       ${intento.pidio_recomendacion?`<div class="muted">Viste la recomendación antes de responder.</div>`:""}
     </div>
     ${ops.length?`<div class="probpanel" style="margin-top:8px">
-      <div class="muted">Opciones de la IA, solo con lo que sabe ${NOMBRE_ASIENTO[ej.jugador]}</div>
+      <div class="muted">Opciones de la IA, solo con lo que sabe ${quienResuelve(ej)}</div>
       ${primeras.map(o=>opcionHTML(o,rot(o))).join("")}
       ${ia.desempate?`<div class="razon">${htmlSeguro(ia.desempate)}</div>`:""}
       ${resto.length?`<details><summary>Ver ${resto.length} más</summary>${resto.map(o=>opcionHTML(o,"")).join("")}</details>`:""}
@@ -1634,7 +1645,7 @@ function construirHoja(ejs,o){
       <div class="hojaenum">${i+1}</div>
       <div class="hojacuerpo">
         <div class="hojasub">Mesa</div>${diagramaMesa(pos)}
-        <div class="hojasub">Mano de ${NOMBRE_ASIENTO[ej.jugador]}</div>${manoHTML(mano)}
+        <div class="hojasub">Mano de ${quienResuelve(ej)}</div>${manoHTML(mano)}
         <div class="hojapide">${enunciadoEjercicio(ej)}</div>
         <div class="hojarespuesta">
           <span>Ficha: <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></span>

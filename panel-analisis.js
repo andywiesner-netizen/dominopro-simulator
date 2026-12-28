@@ -68,7 +68,7 @@ const cuantasQuedan=o=>{
 };
 function htmlLectura(l){
   const cab=`<b>${ROLE[l.jugador]}</b> ${l.esSalida?"salió con":"jugó"} ${l.ficha} ${l.pensada}${l.larga?" larga":""}`;
-  if(l.esSalida||!l.opciones.length)return `<div class="item"><div>${cab}<small>${conMayuscula(l.dice)}.</small></div></div>`;
+  if(l.esSalida||!l.opciones.length&&!l.cabeza)return `<div class="item"><div>${cab}<small>${conMayuscula(l.dice)}.</small></div></div>`;
   return `<div class="item"><div>${cab}${l.opciones.map(o=>{
     const q=cuantasQuedan(o),como=o.sistema?`Si habla en ${NOMBRE_SIS[o.sistema]}${o.peso<1?` (${pct(o.peso)})`:""}: `:"";
     return `<small${o.cuadra?"":' class="tachada"'}>${como}${o.dice}${q?`; ahora ${q}`:""}.${o.cuadra?"":" No cuadra con lo que se sabe seguro."}</small>`;
@@ -98,7 +98,7 @@ function htmlDirias(e,s,legales){
     if(da===c.v)return "";
     return `<h3>Qué diría tu pensada</h3><p>${e.yo?"Está":"Estás"} encabezado por el <b>${c.v}</b> con ${c.ficha}.${c.doble&&!c.dobleMio?` Si la ${e.yo?"juega, ahorca":"juegas, ahorcas"} el ${c.doble}.`:""}</p>
       ${da===c.otra?"":`<p><b>${c.ficha} SPP</b>: no hay ${NOMBRE_PALO[c.otra]} para el otro lado y gusta el ${da}.</p><p><b>${c.ficha} CPP</b>: probablemente no hay ${NOMBRE_PALO[c.otra]}, y el ${da} no gusta.</p>`}
-      ${hay?`<p><b>Por el ${c.otra} con pensada larga</b>: no interesa jugar la cabeza por alguna razón, quizá por no dar la piedra del oponente.</p>`:""}`;
+      ${hay&&e.larga?`<p><b>Por el ${c.otra} con pensada larga</b>: no interesa jugar la cabeza por alguna razón, quizá por no dar la piedra del oponente.</p>`:""}`;
   }).join("");
 }
 function htmlDoble(d,e){
@@ -159,7 +159,7 @@ function muestra(e,s,op,n,total){
   $("#anCuenta").innerHTML=n<total?`Probando repartos posibles… ${Math.round(n/total*100)}%`
     :orden.length===1?`Es la única jugada.`
     :`${pares.length>1?`Van a la par <b>${lista(pares.map(o=>o.x.ficha+(pares.filter(q=>q.x.ficha===o.x.ficha).length>1?lado(o.x):"")))}</b>: la diferencia es menor que el error de la cuenta.`:`La IA juega <b>${mejor.x.ficha}</b>${lado(mejor.x)}.`}
-      ${c?`Por los criterios del Taller, Sugerir juega <b>${norma(c.ficha)}</b>${c.punta==="I"?" por la izquierda":c.punta==="D"?" por la derecha":""}${sug.pensada?" "+sug.pensada.marca:""}.`:""}`;
+      ${c?`Por los criterios del Taller, Sugerir juega <b>${norma(c.ficha)}</b>${c.punta==="I"?" por la izquierda":c.punta==="D"?" por la derecha":""}${sug.pensada?" "+sug.pensada.marca+(sug.pensada.larga?" larga":""):""}.`:""}`;
   $("#anLista").innerHTML=orden.map(o=>{
     const q=Analisis.trasJugar(e,s,o.x),sig=q.pasa.find(x=>x.jugador===(e.yo+1)%4),p=o.gana/n,cp=q.pasa.find(x=>x.jugador===(e.yo+2)%4);
     const dice=(x,quien)=>x.p===1?`${quien} pasa seguro`:x.p===0?`${quien} contesta seguro`:`${quien} pasa ${pct(x.p)} de las veces`;

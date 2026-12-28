@@ -89,7 +89,7 @@ const NOMBRE_ASIENTO = { S: "Sur", E: "Este", N: "Norte", O: "Oeste" };
 function enunciadoEjercicio(ej) {
   const pos = posicionEjercicio(ej);
   const puntas = pos.ends ? pos.ends[0] + " y " + pos.ends[1] : "la mesa esta vacia";
-  const quien = NOMBRE_ASIENTO[ej.jugador] || ej.jugador;
+  const quien = (ej.taller || {}).jugador || NOMBRE_ASIENTO[ej.jugador] || ej.jugador;
   return pos.ends
     ? "Juega " + quien + ". Puntas: " + puntas + ". ¿Qué ficha y con qué pensada?"
     : "Sale " + quien + ". ¿Con qué ficha y con qué pensada?";
@@ -100,7 +100,8 @@ function solucionTextoEjercicio(ej) {
   if (!s.ficha) return "(sin solución)";
   const lado = s.lado === "I" ? " por la izquierda" : s.lado === "D" ? " por la derecha" : "";
   const pen = s.pensada ? ", " + s.pensada + (s.larga ? " larga" : "") + (s.sistema ? " en " + s.sistema : "") : "";
-  return s.ficha + lado + pen;
+  const otras = (s.tambien || []).map(x => x.ficha);
+  return s.ficha + lado + pen + (otras.length ? " (o quizá " + otras.join(", ") + ")" : "");
 }
 
 function validarEjercicio(ej) {

@@ -15,7 +15,7 @@
 const Analisis = (function () {
   const nodo = typeof module !== "undefined" && module.exports;
   const C = nodo ? require("./conocimiento.js")
-    : { analizarMano, pensadaPara, leerPensadas, creenciaSistemas, configJugador, convenioSalida, pesoModernoEn, avanceYDominio };
+    : { analizarMano, cabezaDe, jugadaDeCabeza, pensadaPara, leerPensadas, creenciaSistemas, configJugador, convenioSalida, pesoModernoEn, avanceYDominio };
   const num = k => k.split("-").map(Number);
   const lleva = (k, v) => { const t = num(k); return t[0] === v || t[1] === v; };
   const TODAS = [];
@@ -140,21 +140,14 @@ const Analisis = (function () {
     });
     return e;
   }
-  /* ENCABEZADO (Andy): tener la septima ficha de un palo que esta en una punta.
-     Vale tambien con el doble y la ultima, y si el doble sigue fuera: entonces,
-     al jugar la ultima, se puede ahorcar el doble.
-     Devuelve la ficha que encabeza y el doble si aun no se ha jugado. */
-  function cabezaDe(sec, v) {
-    const d = v + "-" + v, fuera = TODAS.filter(k => lleva(k, v) && !sec.some(x => x.ficha === k));
-    const otras = fuera.filter(k => k !== d);
-    if (otras.length > 1 || !fuera.length) return null;
-    return { v: v, ficha: otras[0] || d, doble: otras.length && fuera.indexOf(d) >= 0 ? d : null };
-  }
+  /* Quien esta encabezado por una punta (cabezaDe, en conocimiento.js), y
+     quien tiene el doble que se puede ahorcar. */
+  const cabezaEn = (sec, v) => C.cabezaDe(sec.map(x => x.ficha), v);
   const quienes = (s, k) => s.jugadores.filter(x => x.prob[k] > 0).map(x => ({ jugador: x.jugador, p: x.prob[k] }));
   function encabezados(estado, s) {
     if (!estado.ends) return [];
     return estado.ends.filter((v, i, a) => a.indexOf(v) === i).map(v => {
-      const c = cabezaDe(estado.secuencia, v);
+      const c = cabezaEn(estado.secuencia, v);
       if (!c) return null;
       const mio = k => estado.miMano.indexOf(k) >= 0;
       return Object.assign(c, { mio: mio(c.ficha), pueden: quienes(s, c.ficha),
@@ -168,16 +161,14 @@ const Analisis = (function () {
        se va de la cabeza con SPP     -> no tiene del otro lado, y le gusta la que da. */
   function lecturaCabeza(estado, s, x, i) {
     const e = puntasAntes(estado.secuencia, i), antes = estado.secuencia.slice(0, i), luego = estado.secuencia.slice(i + 1);
-    const v = x.castiga, otra = e[0] === v ? e[1] : e[0], t = num(x.ficha), q = x.jugador;
-    if (otra === v) return null;
-    if (x.larga) {
-      const c = cabezaDe(antes, otra);
-      if (!c || x.ficha === c.ficha) return null;
+    const v = x.castiga, otra = e[0] === v ? e[1] : e[0], q = x.jugador;
+    const c = C.jugadaDeCabeza(antes.map(y => y.ficha), x.ficha, v, otra, x.larga);
+    if (!c || !x.pensada) return null;
+    if (c.tipo === "larga") {
       const y = luego.find(z => z.ficha === c.ficha), p = y ? +(y.jugador === q) : de(s, q).prob[c.ficha] || 0;
       return p ? { tipo: "larga", v: otra, ficha: c.ficha, p: p } : null;
     }
-    const c = cabezaDe(antes, v), da = t[0] === v ? t[1] : t[0];
-    if (!x.pensada || !c || c.ficha !== x.ficha || da === v || da === otra) return null;
+    const da = c.da;
     const tenia = luego.some(z => z.jugador === q && lleva(z.ficha, otra)) || de(s, q).numeros[otra].min > 0;
     const y = c.doble && luego.find(z => z.ficha === c.doble);
     const suyo = !c.doble ? null : y ? +(y.jugador === q) : de(s, q).prob[c.doble] || 0;
@@ -202,7 +193,7 @@ const Analisis = (function () {
       if (cab) r.cabeza = cab;
       const doble = t[0] === t[1], antes = estado.secuencia.slice(0, i).map(y => y.ficha);
       const suyas = v => estado.secuencia.slice(i + 1).filter(y => y.jugador === n.jugador && lleva(y.ficha, v));
-      const ops = n.opciones || [{ sistema: doble ? null : n.sistema, numero: n.numero, peso: 1, dice: n.dice }];
+      const ops = n.cabeza ? (n.numero === null ? [] : [{ sistema: "moderno", numero: n.numero, peso: 1, dice: n.dice }]) : n.opciones || [{ sistema: doble ? null : n.sistema, numero: n.numero, peso: 1, dice: n.dice }];
       r.opciones = ops.map(o => {
         const v = o.numero, sabe = de(s, n.jugador).numeros[v], desde = suyas(v).length;
         let min = 0, max = 7;
@@ -267,6 +258,9 @@ const Analisis = (function () {
      que se admite de quien marca otra cosa: nada se descarta del todo.
      La salida no cuenta, salvo por calidad: lo demas es ambiguo. */
   const ERROR = 0.1;
+  /* Quien se va de la cabeza no suele tener del otro lado (Andy). En 1.600 manos
+     de la app, quien si tenia se fue una de cada cuatro veces. */
+  const SE_VA_TENIENDO = 0.25;
   function explicador(estado) {
     const cre = C.creenciaSistemas(estado.secuencia, estado.pases), comp = (estado.yo + 2) % 4, marcas = [];
     estado.secuencia.forEach((x, i) => {
@@ -274,10 +268,16 @@ const Analisis = (function () {
       const cfg = C.configJugador(estado.sistemas[x.jugador]), salida = x.castiga === null;
       const base = { ficha: x.ficha, numeroCastigado: salida ? null : x.castiga, numeroGenerado: x.genera[0], jugadas: estado.secuencia.slice(0, i).map(y => y.ficha) };
       const luego = estado.secuencia.slice(i).filter(y => y.jugador === x.jugador).map(y => y.ficha);
+      const e = puntasAntes(estado.secuencia, i), otra = e && (e[0] === x.castiga ? e[1] : e[0]);
+      const cabeza = salida ? null : C.jugadaDeCabeza(base.jugadas, x.ficha, x.castiga, otra, x.larga);
       let w;
       if (salida) {
         if (C.convenioSalida(estado.convenio, cfg) !== "calidad") return;
         w = { calidad: 1 };
+      } else if (cabeza) {
+        /* encabezado: la larga dice que tiene la cabeza; irse, si le gusta la que da */
+        marcas.push({ p: x.jugador, marca: x.pensada, base: base, luego: luego, cabeza: cabeza, w: {} });
+        return;
       } else {
         const ctx = C.avanceYDominio(estado.secuencia.slice(0, i), x.jugador), pm = C.pesoModernoEn(ctx.avance, ctx.dominio);
         const q = x.jugador === comp ? { [cfg.sistema]: 1 } : cre[x.jugador].prob;
@@ -288,7 +288,8 @@ const Analisis = (function () {
     return manos => marcas.reduce((peso, x) => {
       const mano = manos[x.p].concat(x.luego);
       const dice = (sistema, salida) => C.pensadaPara(Object.assign({ mano: mano, sistema: sistema, salida: salida }, x.base)) === x.marca ? 1 : 0;
-      const v = x.w.calidad ? dice("clasico", "calidad") : x.w.nada * .5 + (x.w.clasico ? x.w.clasico * dice("clasico") : 0) + (x.w.moderno ? x.w.moderno * dice("moderno") : 0);
+      const v = x.cabeza ? x.cabeza.tipo === "larga" ? +(mano.indexOf(x.cabeza.ficha) >= 0)
+        : dice("moderno") * (mano.some(k => k !== x.cabeza.ficha && lleva(k, x.cabeza.otra)) ? SE_VA_TENIENDO : 1) : x.w.calidad ? dice("clasico", "calidad") : x.w.nada * .5 + (x.w.clasico ? x.w.clasico * dice("clasico") : 0) + (x.w.moderno ? x.w.moderno * dice("moderno") : 0);
       return peso * (ERROR + (1 - ERROR) * v);
     }, 1);
   }

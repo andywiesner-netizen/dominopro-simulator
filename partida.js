@@ -246,7 +246,7 @@ function estadoPara(partida, n, jugador) {
   if (miMano === null || miMano === undefined) return null;
 
   const primera = (partida.jugadas || []).find(j => !j.pase) || null;
-  return {
+  const e = {
     yo: p,
     miMano: miMano.slice(),
     ends: pos.ends,
@@ -259,6 +259,8 @@ function estadoPara(partida, n, jugador) {
     convenio: pos.convenio,
     pasesSeguidos: pos.passes,
   };
+  if (partida.larga) e.larga = true;    // en esta mesa existe la pensada larga
+  return e;
 }
 
 /* truncar(partida, n, extra) -> copia con las n primeras jugadas y la marca
