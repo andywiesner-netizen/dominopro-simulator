@@ -33,6 +33,7 @@ for f in tests/*.test.js; do echo "== $f"; node "$f"; done
 
 | Suite | Qué cubre |
 |---|---|
+| `analisis.test.js` | qué se deduce de lo jugado, los pases y las pensadas, contra las manos reales |
 | `clasificacion.test.js` | ejes, temas y filtros de la clasificación |
 | `combinado.test.js` | lectura del sistema combinado |
 | `creencia.test.js` | deducción del sistema que usa cada jugador |
@@ -62,6 +63,10 @@ La barra de arriba tiene la navegación (inicio, atrás, adelante, reproducir y
 final; el contador abre el historial), la pensada de tu próxima jugada y los
 paneles. Los paneles se cierran con ESC y se arrastran por el título.
 
+- **Análisis**: se queda abierto mientras juegas o te mueves por la mano. «Qué se
+  sabe» separa lo seguro (fichas y pases), lo probable y lo que dicen las
+  pensadas; «Qué jugar» compara tus jugadas en repartos posibles, sin ver las
+  manos. No cambia el sugeridor ni cómo juegan los otros tres.
 - **Marcas**: cuándo se ven CPP y SPP (siempre, hasta la siguiente jugada o
   nunca, para practicar la retención) y si se juega al ritmo de la pensada. Los
   tiempos están en `Tablero.RITMO`, en `tablero.js`.
@@ -99,6 +104,7 @@ respuestas de otras personas; hoy, sin nube, no las hay.
 - `torneo.js` — partidas simuladas entre jugadores movidos por el sugeridor.
 - `nube.js` — compartir una partida dentro del enlace; hoy sin servidor.
 - `tablero.js` — la mano en la mesa como partida más cursor, el ritmo y la colocación de la cadena; sin pantalla.
+- `analisis.js` — lo que se puede deducir desde un asiento y los repartos posibles; sin pantalla. `panel-analisis.js` lo muestra.
 - `ui.js` — paneles, biblioteca, ejercicios y asistente en vivo.
 - `reparto.js` — reparto a mano sobre la mesa.
 - `mesa.js` — la mesa y su barra: jugar, navegar, reproducir y resolver ejercicios. Se carga el último y arranca la app.

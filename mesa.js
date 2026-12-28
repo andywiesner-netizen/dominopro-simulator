@@ -139,6 +139,7 @@ function pinta(){
     :legales.filter(x=>x.ficha===sel.ficha).map(x=>Object.assign({elige:true},x));
   else if(sug)muestras=[Object.assign({elige:true},sug)];
   barra(s);nota(s);pintaMesa(pos,muestras);
+  if(!ej)PanelAnalisis.refresca();
 }
 const puntos=mano=>mano.reduce((t,k)=>t+pip(num(k)),0);
 
@@ -192,7 +193,7 @@ function barra(s){
       ico(`data-ir="${n+1}"`,"Adelante",n<t||robot,ICO.sig)+ico('data-b="reproduce"',rep?"Parar":"Reproducir la mano",n<t,rep?ICO.parar:ICO.rep)+
       ico(`data-ir="${t}"`,"Al final",n<t,ICO.fin),'id="nav"')+
     pensadas(["auto","CPP","SPP"])+
-    grupo(accion+boton("mano","Mano",!!pos.m[s.yo]&&!!pos.m[s.yo].length)+boton("partidas","Partidas")+boton("ejercicios","Ejercicios")+boton("marcas","Marcas")+boton("mesa","Mesa")));
+    grupo(accion+boton("analisis","Análisis")+boton("partidas","Partidas")+boton("ejercicios","Ejercicios")+boton("marcas","Marcas")+boton("mesa","Mesa")));
 }
 
 /* ---- jugar ---- */
@@ -239,7 +240,8 @@ function eligeRobot(pos){
 
 /* ---- el paso del tiempo ---- */
 function para(){clearTimeout(reloj);esp=null;}
-const libre=()=>$("#panel").hidden&&!$("#simGame").classList.contains("hidden")&&!Reparto.activo();
+// el analisis se consulta jugando: con el abierto, la mano sigue
+const libre=()=>($("#panel").hidden||PanelAnalisis.abierto())&&!$("#simGame").classList.contains("hidden")&&!Reparto.activo();
 /* Quien le toca "piensa" lo que marca su pensada y luego juega. */
 function paso(){
   const pos=posAhora();
@@ -485,7 +487,7 @@ const HACE={
   otra(){reparte();ciclo();},
   reproduce(){rep=!rep;pausa=true;ciclo();},
   historial(){panelHistorial();},
-  mano(){panelManoDe(escena().yo);},
+  analisis(){if(PanelAnalisis.abierto())clearPanel();else PanelAnalisis.abre();},
   partidas(){panelPartidas("guardar");},
   ejercicios(){panelEjercicios();},
   marcas:panelMarcas, mesa:panelMesa,
@@ -517,7 +519,10 @@ document.addEventListener("keydown",ev=>{
   if(ev.key==="ArrowRight"&&juego.n<juego.partida.jugadas.length)ir(juego.n+1);
 });
 
-return {ficha,corto,ponBarra,grupo,boton,pinta,ciclo,espera,quieta,suelta,ejercicio,nuevaMano,reparte,recogeVivo,medida};
+/* para el analisis: desde donde se mira y si se pueden mirar otras manos */
+function vista(){const s=escena();return Object.assign({libre:!juego.partida.manos.S||aj.vista||aj.todos||!!s.pos.fin},s);}
+
+return {vista,ficha,corto,ponBarra,grupo,boton,pinta,ciclo,espera,quieta,suelta,ejercicio,nuevaMano,reparte,recogeVivo,medida};
 })();
 
 /* ================= ARRANQUE ================= */

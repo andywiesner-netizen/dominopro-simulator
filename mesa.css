@@ -121,6 +121,20 @@ svg.ficha{display:block; width:100%; height:100%; filter:drop-shadow(0 2px 2px #
 #dpanel label.fld{font-size:14px;}
 #dpanel table.matriz{font-size:13px;}
 
+/* ---- analisis ---- */
+table.sabe{margin:0 0 8px; font-size:14px; font-variant-numeric:tabular-nums; table-layout:fixed;}
+table.sabe th{color:var(--dim); font-size:14px; padding:6px 1px;}
+table.sabe tr>th:first-child{width:27%; text-align:left;}
+table.sabe tr:first-child .punta{background:var(--oro); color:var(--tinta); border-radius:6px;}
+table.sabe td{padding:6px 1px; border-left:2px solid var(--marfil); background:#17231c0d;}
+table.sabe td.no{color:var(--danger); font-weight:700;}
+table.sabe td.si{background:var(--hondo); color:var(--marfil); font-weight:700;}
+#dpanel table.sabe small{font-size:12px;}
+#dpanel summary{min-height:44px; line-height:44px; cursor:pointer;}
+#dpanel .tachada{text-decoration:line-through; opacity:.75;}
+#dpanel .gana{flex:none; text-align:right; font-size:18px;}
+#dpanel .gana small{font-size:13px;}
+
 /* ---- aviso ---- */
 #toast{position:fixed; left:50%; top:52px; transform:translateX(-50%); z-index:9999; display:flex; align-items:center; gap:10px;
        width:max-content; max-width:92vw; padding:8px 16px; border-radius:12px; background:var(--tinta); color:var(--marfil); font-size:15px; box-shadow:0 6px 24px #0009;}
@@ -142,6 +156,7 @@ svg.ficha{display:block; width:100%; height:100%; filter:drop-shadow(0 2px 2px #
   #barra{font-size:13px;} .gr button,.gr label{padding:0 6px;}
 }
 @media(max-width:380px){
+  table.sabe{font-size:12.5px;}
   #barra{font-size:12.5px;} .gr button,.gr label{padding:0 5px;} #nav button{width:29px;} #nav .cuenta{min-width:40px; font-size:12px;}
 }
 @media(max-height:480px){#nota{font-size:13px; line-height:1.2;} #panel{max-height:calc(100vh - 16px);} }

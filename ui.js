@@ -30,7 +30,7 @@ function toast(msg,botones){
 function dpanel(titulo,html){
   const p=$("#panel"),nuevo=p.hidden;
   $("#ptit").textContent=titulo;$("#dpanel").innerHTML=html;
-  p.hidden=false;$("#dpanel").scrollTop=0;
+  p.hidden=false;p.dataset.modo="";$("#dpanel").scrollTop=0;
   if(nuevo){
     if(!p.dataset.movido){p.style.left=Math.max(12,innerWidth-p.offsetWidth-20)+"px";p.style.top="58px";}
     // si lo dejaste muy abajo, sube lo justo para que quepa entero
@@ -402,7 +402,9 @@ const TXT_ETIQUETA={
   Poderosa:"4 o más fichas de un palo",
   Equilibrada:"sin fallas y sin fuerza en ningún palo",
 };
-function panelMano(p,a,salida){
+function htmlMano(p,e){
+  if(!e.miMano.length)return "<p>Ya no quedan fichas en esa mano.</p>";
+  const a=analizarMano(e.miMano,e.secuencia.map(s=>s.ficha)),salida=!e.ends&&e.salidor===p?asesorSalida(e.miMano):null;
   const fila=(izq,der)=>`<div class="row"><span class="muted">${izq}</span><span>${der}</span></div>`;
   const palos=a.porPalo.map(x=>{
     const nombre=`<b>${conMayuscula(x.nombre)}</b>`;
@@ -425,7 +427,7 @@ function panelMano(p,a,salida){
   // partida siguen siendo útiles como referencia, pero hay que decir que ya
   // no es una mano de 7 o el panel estaría mintiendo.
   const aviso=a.n===7?"":`<div class="muted center" style="margin-bottom:4px">Te quedan ${a.n} fichas: los porcentajes de referencia son de manos de 7.</div>`;
-  dpanel(p?"Mano: "+ROLE[p]:"Tu mano",`${aviso}
+  return `${aviso}
     ${fichasHTML(a.fichas)}
     ${bloqueSalida(salida)}
     <div class="probpanel">
@@ -441,16 +443,10 @@ function panelMano(p,a,salida){
       ${palos}
       ${frec}
     </div>
-    <div class="probpanel"><div class="center">${etiq}</div>${etiqTxt}</div>`);
+    <div class="probpanel"><div class="center">${etiq}</div>${etiqTxt}</div>`;
 }
 /* La mano de un asiento, con las fichas que quedan vivas segun la mesa. El
    consejo de salida solo tiene sentido con la mesa vacia y saliendo el. */
-function panelManoDe(p){
-  const pos=posAhora(),mano=pos.m[p];
-  if(!mano){toast("No se conoce esa mano");return;}
-  if(!mano.length){toast("Ya no quedan fichas en esa mano");return;}
-  panelMano(p,analizarMano(mano,pos.secuencia.map(s=>kt(s.ficha))),!pos.ends&&pos.current===p?asesorSalida(mano):null);
-}
 
 /* ---- sistemas de informacion y registro de la marca ----
    Cada asiento tiene su configuracion: {sistema, salida}.

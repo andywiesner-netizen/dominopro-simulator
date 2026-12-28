@@ -1,0 +1,99 @@
+/* El analisis de la mano sin pantalla: node tests/analisis.test.js */
+"use strict";
+const A = require("../analisis.js"), T = require("../tablero.js"), P = require("../partida.js");
+let fallos = 0;
+const t = (nombre, cond, extra) => {
+  if (!cond) { fallos++; console.log("  FALLA  " + nombre + (extra ? "\n          " + extra : "")); }
+  else console.log("  ok     " + nombre);
+};
+const eq = (nombre, a, b) => t(nombre, JSON.stringify(a) === JSON.stringify(b),
+  "obtenido " + JSON.stringify(a) + "\n          esperado " + JSON.stringify(b));
+function azar(semilla) { let x = semilla; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; }; }
+/* solo se conoce la mano de Sur, como en la mesa */
+function mesa(mano, hist, salidor, sistemas) {
+  const quedan = mano.filter(k => !hist.some(h => h.jugador === 0 && h.ficha === k));
+  const p = P.desdeEstado({ hand: new Set(quedan), hist: hist }, { salidor: salidor, sistemas: sistemas || {}, modo: "vivo", id: "x" });
+  return P.estadoPara(p, hist.length, 0);
+}
+const j = (jugador, ficha, punta, pensada) => ({ jugador, ficha, punta: punta || null, pensada: pensada || null });
+const pasa = jugador => ({ jugador, paso: true });
+const comb = { 0: "combinado", 1: "combinado", 2: "combinado", 3: "combinado" };
+
+console.log("Caso 1 de Andy: salgo 3-6 y el segundo pasa");
+{
+  const e = mesa(["3-6", "0-0", "1-2", "3-4", "5-6", "2-5", "1-1"], [j(0, "3-6"), pasa(1)], 0);
+  const s = A.saber(e), d = A.de(s, 1);
+  eq("se descartan todos los treses y seises que no veo", d.descartadas, ["0-3", "0-6", "1-3", "1-6", "2-3", "2-6", "3-3", "3-5", "4-6", "6-6"]);
+  t("no tiene ni treses ni seises", d.numeros[3].max === 0 && d.numeros[6].max === 0);
+  t("los demas los pueden tener", A.de(s, 2).numeros[3].p > 0 && A.de(s, 3).numeros[6].p > 0);
+}
+console.log("Caso 2 de Andy: salgo 3-3 y pasan el segundo y el tercero");
+{
+  const e = mesa(["3-3", "1-3", "3-5", "0-0", "1-2", "2-5", "4-4"], [j(0, "3-3"), pasa(1), pasa(2)], 0);
+  const s = A.saber(e), c = A.de(s, 3);
+  eq("el cuarto tiene seguro los treses que faltan", c.seguras, ["0-3", "2-3", "3-4", "3-6"]);
+  eq("y son cuatro, ni mas ni menos", [c.numeros[3].min, c.numeros[3].max], [4, 4]);
+  eq("solo el puede tenerlos", s.numeros[3].pueden, [3]);
+  t("cada quien tiene siete en la cuenta", s.jugadores.every(x => Math.abs(Object.values(x.prob).reduce((a, b) => a + b, 0) - x.quedan) < 1e-9));
+}
+console.log("Caso 3 de Andy: 3-3 SPP a mi derecha, mi compañero 3-6 SPP, y tengo el 6-6");
+{
+  const hist = [j(1, "3-3", null, "SPP"), j(2, "3-6", "D", "SPP")];
+  const e = mesa(["6-6", "0-1", "1-2", "2-4", "0-5", "4-5", "1-1"], hist, 1, comb);
+  const s = A.saber(e), l = A.lecturas(e, s), o = l[1].opciones.find(x => x.sistema === "moderno");
+  eq("le quedan al menos tres seises", [o.numero, o.min, o.cuadra], [6, 3, true]);
+  const d = A.dobles(e, s, l).find(x => x.ficha === "6-6");
+  eq("y el 6-6 lo recoge", d.companeroDice, 3);
+  const sin = mesa(["1-6", "0-1", "1-2", "2-4", "0-5", "4-5", "1-1"], hist, 1, comb);
+  eq("sin tener yo el 6-6 bastan dos, porque puede llevar el doble", A.lecturas(sin, A.saber(sin))[1].opciones.find(x => x.sistema === "moderno").min, 2);
+  // los repartos que imagina la IA respetan esa lectura mas que el azar
+  const media = r => r.reduce((a, m) => a + m[2].filter(k => A.lleva(k, 6)).length, 0) / r.length;
+  const ciego = mesa(e.miMano, hist.map(h => Object.assign({}, h, { pensada: null })), 1, comb);
+  const a = media(A.repartos(e, s, 600, azar(5))), b = media(A.repartos(ciego, A.saber(ciego), 600, azar(5)));
+  t("la IA le da mas seises que sin la pensada", a > b + .5, a.toFixed(2) + " frente a " + b.toFixed(2));
+}
+console.log("Una lectura que no cabe en lo que se sabe");
+{
+  // tengo cinco seises: mi compañero no puede tener fuerza ahi
+  const e = mesa(["6-6", "1-6", "2-6", "4-6", "5-6", "1-1", "0-0"], [j(1, "3-3", null, "SPP"), j(2, "3-6", "D", "SPP")], 1, comb);
+  const o = A.lecturas(e, A.saber(e))[1].opciones.find(x => x.sistema === "moderno");
+  eq("se marca que no cuadra", o.cuadra, false);
+}
+console.log("Tras jugar");
+{
+  const e = mesa(["3-6", "0-3", "0-6", "3-4", "5-6", "2-5", "1-1"], [j(0, "3-6"), pasa(1), j(2, "2-3", "I"), j(3, "1-2", "I")], 0);
+  const s = A.saber(e);
+  eq("cerrar con 0-6 y 1: el segundo solo pasa si no tiene unos ni blancas", A.trasJugar(e, s, { ficha: "0-6", lado: "D" }).ends, [1, 0]);
+  const x = mesa(["3-6", "1-3", "0-6", "3-4", "5-6", "2-5", "1-1"], [j(0, "3-6"), pasa(1), j(2, "2-3", "I"), j(3, "1-2", "I")], 0);
+  eq("dejar 3 y 6 hace pasar seguro al que fallo", A.trasJugar(x, A.saber(x), { ficha: "1-3", lado: "I" }).pasa[0], { jugador: 1, p: 1 });
+}
+console.log("Cien manos al azar, contra las manos de verdad");
+{
+  let falso = 0, malos = 0, vistos = 0, marcaMal = 0;
+  for (let i = 1; i <= 100; i++) {
+    const r = azar(i * 31), m = T.repartir(r);
+    let p = P.desdeEstado({ hands: m.map(x => new Set(x)), hist: [] }, { salidor: i % 4, sistemas: comb, id: "p" + i, modo: "simulador" });
+    for (let n = 0; ; n++) {
+      const pos = T.posicion(p, n); if (pos.fin) break;
+      if (n % 3 === 0) {
+        const yo = n % 4, e = P.estadoPara(p, n, yo), s = A.saber(e); vistos++;
+        if (!s) { falso++; continue; }
+        s.jugadores.forEach(x => {
+          const real = pos.m[x.jugador];
+          if (x.seguras.some(k => real.indexOf(k) < 0) || x.descartadas.some(k => real.indexOf(k) >= 0)) falso++;
+          x.numeros.forEach(q => { const c = real.filter(k => A.lleva(k, q.v)).length; if (c < q.min || c > q.max) falso++; });
+        });
+        if (n % 9 === 0) A.repartos(e, s, 10, r).forEach(manos => {
+          if (new Set([].concat(...manos, e.secuencia.map(q => q.ficha))).size !== 28) malos++;
+          s.jugadores.forEach(x => { if (manos[x.jugador].length !== x.quedan || manos[x.jugador].some(k => !x.prob[k])) malos++; });
+        });
+      }
+      const l = T.jugadasDe(pos, pos.current);
+      p = T.poner(p, n, l.length ? Object.assign({ jugador: pos.current, pensada: r() < .5 ? "CPP" : "SPP" }, l[Math.floor(r() * l.length)]) : { jugador: pos.current, pase: true });
+    }
+  }
+  eq("nada de lo que da por seguro es falso (" + vistos + " posiciones)", falso, 0);
+  eq("todo reparto imaginado cuadra con lo jugado", malos, 0);
+}
+console.log(fallos ? "\n" + fallos + " FALLAS" : "\nTodo bien");
+process.exitCode = fallos ? 1 : 0;
