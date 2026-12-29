@@ -86,6 +86,12 @@ paneles. Los paneles se cierran con ESC y se arrastran por el título.
 
 Los otros tres jugadores mueven con el sugeridor, solo con lo que cada uno sabe.
 
+## Crear un ejercicio
+
+En «Partidas» → «Guardar» hay dos maneras: guardar la última jugada, con su ficha
+como respuesta, o «Crear un ejercicio desde aquí», que toma la mesa como está y
+te deja elegir la respuesta. Esta vale también antes de la primera ficha.
+
 ## Clasificar, y decir por qué
 
 En «Clasificar» se marca **por qué se juega así** (temas), **qué informa** al

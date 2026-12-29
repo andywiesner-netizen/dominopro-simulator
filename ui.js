@@ -901,16 +901,48 @@ function ultimaFicha(){
 /* la marca que se lee: la larga es una CPP a la que se le añade algo */
 const marcaDe=j=>j.pensada?j.pensada+(j.larga?" larga":""):"";
 const txtJugada=j=>j.pase?"pasó":j.ficha+(j.pensada?" "+marcaDe(j):"");
+/* Un ejercicio sin jugar nada: la mesa tal como esta y la respuesta que elijas.
+   Vale tambien antes de la primera ficha (¿con que sales?). */
+function jugadasDesdeAqui(){
+  const pos=posAhora(),mano=pos.m[pos.current];
+  return pos.fin||!mano?[]:Intentos.jugadasPosibles([...mano],pos.ends);
+}
+function htmlDesdeAqui(abierto){
+  const l=jugadasDesdeAqui(),pos=posAhora(),q=pos.current;
+  if(!l.length)return "";
+  return `<details class="desde"${abierto?" open":""}><summary>Crear un ejercicio desde aquí</summary>
+    <p class="muted">${pos.ends?`${q?`Le toca a <b>${ROLE[q]}</b>`:"Te toca"}. La mesa queda como está ahora`:`Antes de la primera ficha. ${q?`Sale <b>${ROLE[q]}</b>`:"Sales tú"}`}; tú eliges la respuesta.</p>
+    <label class="campo">Respuesta <select id="dFicha" class="txtcampo"><option value="">(elige la ficha)</option>${l.map((x,i)=>
+      `<option value="${i}">${x.ficha}${x.lado?` ${NOMBRE_LADO[x.lado]}, al ${x.castiga}`:""}</option>`).join("")}</select></label>
+    <label class="campo">Pensada <select id="dPen" class="txtcampo"><option value="">(sin indicar)</option><option>SPP</option><option>CPP</option>${pos.ends?'<option value="larga">CPP larga</option>':""}</select></label>
+    <label class="campo">Título <input type="text" id="dTit" class="txtcampo" maxlength="80" placeholder="${pos.ends?"¿Qué juega?":"¿Con qué sale?"}"></label>
+    <label class="campo">Por qué <input type="text" id="dPor" class="txtcampo" placeholder="La razón, si quieres"></label>
+    <label class="campo">Quién lo puso <input type="text" id="dAutor" class="txtcampo" maxlength="60" value="${htmlSeguro(miNombre()).replace(/"/g,"&quot;")}" placeholder="Tu nombre"></label>
+    <div class="btnrow"><button class="btn gold" id="dCrear">Crear ejercicio</button></div></details>`;
+}
+function crearDesdeAqui(){
+  const x=jugadasDesdeAqui()[$("#dFicha").value||-1],pen=$("#dPen").value,pos=posAhora(),n=juego.n;
+  if(!x){toast("Elige primero la ficha de la respuesta");$("#dFicha").focus();return;}
+  const p=truncar(juego.partida,n,{titulo:juego.partida.titulo||""});delete p.variante_de;
+  const j={n:n+1,jugador:"SENO"[pos.current],ficha:x.ficha,lado:x.lado,pensada:pen==="larga"?"CPP":pen||null};
+  if(pen==="larga")j.larga=true;
+  p.jugadas.push(j);
+  recuerdaNombre($("#dAutor").value.trim());
+  avisaEjercicio(crearEjercicio(p,n+1,{titulo:$("#dTit").value.trim()||(pos.ends?"¿Qué juega "+ROLE[pos.current]+"?":"¿Con qué sale?"),explicacion:$("#dPor").value.trim()}));
+}
+function avisaEjercicio(ej){
+  if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)],["Clasificar",()=>clasificarEjercicio(ej.id,{temas:[]})]]);}
+}
 function htmlGuardar(){
   const p=juego.partida,t=p.jugadas.length,n=ultimaFicha(),j=n&&p.jugadas[n-1],esta=!!enBiblioteca(p.id);
   const vuelta=previa?`<div class="item"><div>La mano anterior, sin guardar<small>${cuantas(previa.partida.jugadas.length)}</small></div><button class="btn" id="gPrevia">Volver a ella</button></div>`:"";
-  if(!t)return `<p>Todavía no se ha jugado nada en esta mano.</p>${vuelta}`;
+  if(!t)return `<p>Todavía no se ha jugado nada en esta mano.</p>${vuelta}${htmlDesdeAqui(true)}`;
   return `<label class="campo">Nombre <input type="text" id="gNom" class="txtcampo" value="${htmlSeguro(p.titulo||tituloPorDefecto())}"></label>
     <div class="item"><div>Toda la partida<small>${cuantas(t)}${juego.soloLectura?" · te la compartieron":esta?(estaGuardada(p)?" · guardada":" · con cambios sin guardar"):""}</small></div>
       ${esta&&!juego.soloLectura?'<button class="btn" id="gAparte">Guardar aparte</button>':""}<button class="btn gold" id="gPart">Guardar</button></div>
     ${j&&p.manos[j.jugador]?`<div class="item"><div>Solo esta jugada, como ejercicio<small>${ROLE[SEAT_DE(j.jugador)]}: ${txtJugada(j)}</small></div><button class="btn gold" id="gEj">Guardar</button></div>
     <label class="campo">Por qué <input type="text" id="gPor" class="txtcampo" value="${htmlSeguro(j.comentario)}" placeholder="La razón, si quieres"></label>`:""}
-    ${vuelta}
+    ${htmlDesdeAqui(false)}${vuelta}
     <h3>Más de esta partida</h3>
     <div class="btnrow"><button class="btn" id="gHist">Historial y anotaciones</button>${juego.soloLectura?"":'<button class="btn" id="gDatos">Etiquetas y notas</button>'}
       <button class="btn" id="gEnlace">Enlace para compartir</button><button class="btn" id="gTexto">Copiar como texto</button>
@@ -923,8 +955,9 @@ function conectaGuardar(){
   on("#gEj",()=>{
     const p=juego.partida,n=ultimaFicha(),propio=nom()!==(p.titulo||"")&&!/^Mano del /.test(nom());
     const ej=crearEjercicio(p,n,{titulo:propio?nom():"",clasificacion:p.jugadas[n-1].clasificacion,explicacion:$("#gPor").value.trim()});
-    if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)],["Clasificar",()=>clasificarEjercicio(ej.id,{temas:[]})]]);}
+    avisaEjercicio(ej);
   });
+  on("#dCrear",crearDesdeAqui);
   on("#gPrevia",()=>{const v=previa;previa=null;ponerJuego(v.partida,v.n);Mesa.quieta();clearPanel();});
   on("#gHist",panelHistorial);on("#gDatos",panelDatosPartida);on("#gEnlace",panelEnlace);
   on("#gTexto",()=>panelTexto("Texto de la partida",aTexto(juego.partida),"",()=>panelPartidas("guardar")));
@@ -1521,7 +1554,7 @@ function manoHTML(fichas){
 const ejMarcados=new Set();
 function htmlEjercicios(filtros){
   const todos=conApp(todosEjercicios()),lista=filtrar(todos,filtros);
-  return `<p class="muted">Los del Taller vienen con la app. Para hacer uno tuyo, juega una mano y, en la jugada que quieras, entra en «Guardar».</p>`+barraFiltros(todos,filtros)+(lista.filter(e=>!e.taller).reverse().concat(lista.filter(e=>e.taller)).map(ej=>{
+  return `<p class="muted">Los del Taller vienen con la app. Para hacer uno tuyo, pon la mesa como quieras, también antes de la primera ficha, y entra en «Guardar».</p>`+barraFiltros(todos,filtros)+(lista.filter(e=>!e.taller).reverse().concat(lista.filter(e=>e.taller)).map(ej=>{
       const r=resumenClasificacion(ej.clasificacion);
       return `<div class="item"><input type="checkbox" data-ejsel value="${ej.id}"${ejMarcados.has(ej.id)?" checked":""} aria-label="Marcar para imprimir">
         <div>${htmlSeguro(ej.titulo||"(sin título)")}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
