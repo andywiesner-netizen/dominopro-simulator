@@ -917,7 +917,7 @@ function conectaGuardar(){
   on("#gEj",()=>{
     const p=juego.partida,n=ultimaFicha(),propio=nom()!==(p.titulo||"")&&!/^Mano del /.test(nom());
     const ej=crearEjercicio(p,n,{titulo:propio?nom():"",clasificacion:p.jugadas[n-1].clasificacion,explicacion:$("#gPor").value.trim()});
-    if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)]]);}
+    if(ej){clearPanel();toast("Ejercicio guardado",[["Resolver",()=>Mesa.ejercicio(ej.id)],["Clasificar",()=>clasificarEjercicio(ej.id,{temas:[]})]]);}
   });
   on("#gPrevia",()=>{const v=previa;previa=null;ponerJuego(v.partida,v.n);Mesa.quieta();clearPanel();});
   on("#gHist",panelHistorial);on("#gDatos",panelDatosPartida);on("#gEnlace",panelEnlace);
@@ -959,13 +959,13 @@ function conectaPartidas(filtros){
 }
 
 /* ---- copia de seguridad: un archivo con todo lo guardado (copia.js) ---- */
-const loMio=()=>({autor:autorLocal(),partidas:leerBiblioteca(),ejercicios:leerEjercicios(),intentos:leerIntentos()});
+const loMio=()=>({autor:autorLocal(),partidas:leerBiblioteca(),ejercicios:leerEjercicios(),intentos:leerIntentos(),notas:leerNotas()});
 const cuentaDe=(n,uno,varios)=>n+" "+(n===1?uno:varios);
-const cuentaCopia=c=>[cuentaDe(c.partidas,"partida","partidas"),cuentaDe(c.ejercicios,"ejercicio","ejercicios"),cuentaDe(c.intentos,"respuesta","respuestas")].join(", ");
+const cuentaCopia=c=>[cuentaDe(c.partidas,"partida","partidas"),cuentaDe(c.ejercicios,"ejercicio","ejercicios"),cuentaDe(c.intentos,"respuesta","respuestas")].concat(c.notas?[cuentaDe(c.notas,"nota del Taller","notas del Taller")]:[]).join(", ");
 function panelCopia(){
   const m=loMio();
   dpanel("Copia de seguridad",`<p>Lo que guardas está solo en este dispositivo. Con una copia no lo pierdes y puedes llevarlo a otro.</p>
-    <div class="item"><div>Guardar una copia<small>${cuentaCopia({partidas:m.partidas.length,ejercicios:m.ejercicios.length,intentos:m.intentos.length})}</small></div><button class="btn gold" id="cpGuardar">Guardar</button></div>
+    <div class="item"><div>Guardar una copia<small>${cuentaCopia({partidas:m.partidas.length,ejercicios:m.ejercicios.length,intentos:m.intentos.length,notas:m.notas.length})}</small></div><button class="btn gold" id="cpGuardar">Guardar</button></div>
     <div class="item"><div>Abrir una copia<small>Se suma a lo que ya tienes. No borra nada.</small></div><button class="btn" id="cpAbrir">Abrir</button></div>
     <input type="file" id="cpArchivo" accept=".json,application/json" hidden><div id="cpErr" role="alert"></div>
     <div class="btnrow"><button class="btn" id="txVolver">Volver</button></div>`);
@@ -991,9 +991,9 @@ function abrirCopia(txt){
   const l=Copia.leer(txt);
   if(l.error){const c=$("#cpErr");if(c)c.textContent=l.error;return;}
   const antes=loMio(),r=Copia.juntar(antes,l.copia);
-  const escribe=x=>guardarBiblioteca(x.partidas)&&guardarEjercicios(x.ejercicios)&&guardarIntentos(x.intentos);
+  const escribe=x=>guardarBiblioteca(x.partidas)&&guardarEjercicios(x.ejercicios)&&guardarIntentos(x.intentos)&&guardarNotas(x.notas);
   if(!escribe(r)){escribe(antes);toast("No cabe en este dispositivo. No se cambió nada");return;}
-  const n=r.nuevos.partidas+r.nuevos.ejercicios+r.nuevos.intentos;
+  const n=r.nuevos.partidas+r.nuevos.ejercicios+r.nuevos.intentos+r.nuevos.notas;
   panelPartidas("partidas");
   toast((n?"Se agregó: "+cuentaCopia(r.nuevos):"Ya tenías todo lo de esa copia")+(l.malos?`. ${l.malos} con errores, fuera`:""),
     n?[["Deshacer",()=>{escribe(antes);if($("#gameSaves"))panelPartidas("partidas");}]]:undefined);
@@ -1005,6 +1005,8 @@ function panelDatosPartida(){
   dpanel("Etiquetas y notas",`
     <label class="fld">Título</label>
     <input id="pTitulo" class="txtcampo" value="${(a.titulo||"").replace(/"/g,"&quot;")}">
+    ${campoAutor("pAutor",a.autor)}
+    <p class="muted">La app ya sabe, de tu mano: ${deducidoTexto(a)}.</p>
     <label class="fld">Etiquetas (separadas por comas)</label>
     <input id="pEtiq" class="txtcampo" value="${(a.etiquetas||[]).join(", ").replace(/"/g,"&quot;")}">
     <label class="fld">Notas</label>
@@ -1017,7 +1019,7 @@ function panelDatosPartida(){
   $("#pOk").onclick=()=>{
     a.titulo=$("#pTitulo").value.trim();
     a.etiquetas=$("#pEtiq").value.split(",").map(x=>x.trim()).filter(Boolean);
-    a.notas=$("#pNotas").value;
+    a.notas=$("#pNotas").value;a.autor=$("#pAutor").value.trim();recuerdaNombre(a.autor);
     const c=leerEditorClasificacion("pc");if(c)a.clasificacion=c;else delete a.clasificacion;
     if(enBiblioteca(a.id)){if(escribePartida(a))toast("Datos guardados");}
     else toast("Anotado. Se guarda con la partida");
@@ -1300,7 +1302,7 @@ function panelCompartida(){
   let f=""; try{f=p.fecha?new Date(p.fecha).toLocaleString():"";}catch(e){f=p.fecha||"";}
   dpanel("Partida compartida",`
     <div class="center" style="margin:6px 0 2px"><b>${(p.titulo||"(sin título)").replace(/</g,"&lt;")}</b></div>
-    <div class="muted center">${p.autor?p.autor+" · ":""}${f}${p.etiquetas&&p.etiquetas.length?" · "+p.etiquetas.join(", "):""}</div>
+    <div class="muted center">${p.autor?htmlSeguro(p.autor)+" · ":""}${f}${p.etiquetas&&p.etiquetas.length?" · "+p.etiquetas.join(", "):""}</div>
     <div class="muted center" style="margin-top:4px">${cuantas(p.jugadas.length)} · ${p.modo||"simulador"}</div>
     ${p.notas?`<div class="probpanel" style="margin-top:8px"><div class="muted">${p.notas.replace(/</g,"&lt;")}</div></div>`:""}
     <div class="muted" style="margin-top:8px">Puedes recorrerla y pedir la sugerencia en cada jugada. Para anotarla, guárdala. Si juegas sobre ella se abre una variante tuya; la original no cambia.</div>
@@ -1355,9 +1357,33 @@ function guardarEjercicios(l){
 }
 
 /* Los tuyos y los del Taller (taller.js), que vienen con la app: esos no se
-   guardan, no se borran y no se clasifican. */
+   guardan ni se borran. */
 const quienResuelve=ej=>ej.taller?ej.taller.jugador:NOMBRE_ASIENTO[ej.jugador];
-const todosEjercicios=()=>EJERCICIOS_TALLER.concat(leerEjercicios());
+/* Lo que anotas sobre uno del Taller se guarda aparte y se pone encima. */
+const CLAVE_NOTAS="taller_notas_v1";
+function leerNotas(){let l=[];try{l=JSON.parse(localStorage.getItem(CLAVE_NOTAS)||"[]");}catch(e){l=[];}return Array.isArray(l)?l:[];}
+function guardarNotas(l){try{localStorage.setItem(CLAVE_NOTAS,JSON.stringify(l));return true;}catch(e){toast("No se pudo guardar: memoria llena");return false;}}
+const delTaller=()=>{const n=new Map(leerNotas().map(x=>[x.id,x]));return EJERCICIOS_TALLER.map(e=>{const x=n.get(e.id);
+  return x?Object.assign({},e,{clasificacion:x.clasificacion,descartadas:x.descartadas,explicacion:x.explicacion}):e;});};
+const todosEjercicios=()=>delTaller().concat(leerEjercicios());
+/* ¿La app jugaria lo mismo? Sirve para ver donde le falta aprender. */
+const appJuega=new Map();
+function conApp(l){
+  return l.map(e=>{
+    if(!appJuega.has(e.id)){
+      let v=null;
+      try{const ia=Intentos.opcionesIA(e),pos=posicionEjercicio(e),k=x=>Intentos.clave(x.ficha,pos.ends?pos.ends[x.lado==="I"?0:1]:null);
+        if(ia)v=[e.solucion].concat(e.solucion.tambien||[]).map(k).indexOf(ia.recomendada)>=0?"si":"no";}catch(x){}
+      appJuega.set(e.id,v);
+    }
+    return Object.assign({},e,{app:appJuega.get(e.id)});
+  });
+}
+/* Quien pone los ejercicios: se escribe una vez y se recuerda. */
+const CLAVE_NOMBRE="nombre_autor_v1";
+const miNombre=()=>{try{return localStorage.getItem(CLAVE_NOMBRE)||"";}catch(e){return "";}};
+const recuerdaNombre=n=>{if(n)try{localStorage.setItem(CLAVE_NOMBRE,n);}catch(e){}};
+const campoAutor=(id,v)=>`<label class="fld">Quién lo puso</label><input id="${id}" class="txtcampo" maxlength="60" value="${htmlSeguro(v||miNombre()).replace(/"/g,"&quot;")}" placeholder="Tu nombre">`;
 
 /* ---------- editor de clasificacion, reutilizable ----------
    pref distingue varios editores en el mismo panel. Los temas son casillas
@@ -1375,18 +1401,24 @@ function editorClasificacion(c, pref, titulo){
     `${t.nombre}</label>`).join("");
   return `<div class="clasbloque">
     ${titulo?`<div class="muted" style="margin-bottom:4px">${titulo}</div>`:""}
+    <label class="fld">Por qué se juega así (temas)</label><div class="chips">${temas}</div>
+    ${pref==="pc"?"":`<details${n.informa.length?" open":""}><summary>Qué informa al compañero</summary>${DICE.map(d=>
+      `<div class="fila-dice"><span>${d.nombre}</span><span class="chips">${[0,1,2,3,4,5,6].map(v=>{const id=d.id+"-"+v,on=n.informa.indexOf(id)>=0;
+        return `<label class="chip${on?" on":""}"><input type="checkbox" data-informa="${pref}" value="${id}"${on?" checked":""} aria-label="${d.nombre} ${v}">${v}</label>`;}).join("")}</span></div>`).join("")}</details>`}
+    <details><summary>Momento, sistema, dificultad y origen</summary>
     <label class="fld">Momento</label>${sel("momento","momento",n.momento,"(sin indicar)")}
     <label class="fld">Sistema implicado</label>${sel("sistema","sistema",n.sistema,"(sin indicar)")}
     <label class="fld">Dificultad</label>${sel("dificultad","dificultad",n.dificultad,"(sin indicar)")}
     <label class="fld">Origen</label>${sel("origen","origen",n.origen,"(sin indicar)")}
-    <label class="fld">Temas</label><div class="chips">${temas}</div>
+    </details>
   </div>`;
 }
 function leerEditorClasificacion(pref){
   const v=campo=>{const e=$("#"+pref+"-"+campo);return e?e.value||null:null;};
   const temas=[...document.querySelectorAll(`[data-tema="${pref}"]:checked`)].map(x=>x.value);
   return paraGuardar({momento:v("momento"),sistema:v("sistema"),
-                      dificultad:v("dificultad"),origen:v("origen"),temas:temas});
+                      dificultad:v("dificultad"),origen:v("origen"),temas:temas,
+                      informa:[...document.querySelectorAll(`[data-informa="${pref}"]:checked`)].map(x=>x.value)});
 }
 // la casilla se pinta sola al marcarla
 document.addEventListener("change",ev=>{
@@ -1418,16 +1450,29 @@ function barraFiltros(lista, filtros, alCambiar){
     </div>
     ${filtrosAbiertos?panelDeFiltros(lista,filtros):""}`;
 }
+const EJES_FILTRO=[["posicion","Posición"],["piedra","Piedra que juega"],["salida","Salida"],["calidad","Mano, por calidad"],["cantidad","Mano, por puntos"],
+  ["momento","Momento"],["informa","Qué informa"],["sistema","Sistema"],["dificultad","Dificultad"],["origen","Origen"],["app","La app"]];
+/* Lo que la app calcula sola, en una linea. */
+function deducidoTexto(item){
+  const d=deducir(item),v=k=>d[k].map(x=>nombreDe(k,x)).join(" y ");
+  return [d.posicion.length&&"Posición "+v("posicion"),d.piedra.length&&v("piedra").toLowerCase()+" piedra",d.salida.length&&"salida: "+v("salida").toLowerCase(),
+    d.calidad.length&&"mano "+v("calidad").toLowerCase(),d.cantidad.length&&v("cantidad").toLowerCase()].filter(Boolean).join(" · ");
+}
 function panelDeFiltros(lista, filtros){
   const c=(eje)=>cuenta(lista,filtros,eje);
   const uno=(eje,campo)=>{
     const n=c(eje);
-    return `<label class="fld">${{momento:"Momento",sistema:"Sistema",dificultad:"Dificultad",origen:"Origen"}[campo]}</label>`+
+    // un eje que aqui no dice nada no se enseña
+    if(!filtros[campo]&&!Object.keys(n).some(k=>n[k]))return "";
+    return `<label class="filcampo"><span>${EJES_FILTRO.find(x=>x[0]===campo)[1]}</span>`+
       `<select class="txtcampo filsel" data-filtro="${campo}" style="padding:4px 6px">`+
       `<option value="">(todos)</option>`+
       EJES[eje].map(x=>`<option value="${x.id}"${filtros[campo]===x.id?" selected":""}>${x.nombre} (${n[x.id]})</option>`).join("")+
-      `</select>`;
+      `</select></label>`;
   };
+  const autores=[...new Set(lista.map(quienLoPuso).filter(Boolean))].sort(),esc=t=>htmlSeguro(t).replace(/"/g,"&quot;");
+  const autor=!autores.length?"":`<label class="filcampo"><span>Quién lo puso</span><select class="txtcampo filsel" data-filtro="autor" style="padding:4px 6px"><option value="">(todos)</option>${
+    autores.map(a=>`<option value="${esc(a)}"${filtros.autor===a?" selected":""}>${esc(a)} (${filtrar(lista,Object.assign({},filtros,{autor:a})).length})</option>`).join("")}</select></label>`;
   const nT=c("tema");
   const temas=TEMAS.map(t=>{
     const on=(filtros.temas||[]).indexOf(t.id)>=0;
@@ -1436,8 +1481,7 @@ function panelDeFiltros(lista, filtros){
       `<input type="checkbox" data-filtrotema value="${t.id}"${on?" checked":""}>${t.nombre} <b>${n}</b></label>`;
   }).join("");
   return `<div class="filtropanel">
-    ${uno("momento","momento")}${uno("dificultad","dificultad")}
-    ${uno("sistema","sistema")}${uno("origen","origen")}
+    <div class="filejes">${autor}${EJES_FILTRO.map(x=>uno(x[0],x[0])).join("")}</div>
     <label class="fld">Temas <span class="muted" style="font-weight:400">(pide todos los marcados)</span></label>
     <div class="chips">${temas}</div>
   </div>`;
@@ -1448,7 +1492,7 @@ function crearEjercicio(partida, n, extra){
   const ej=desdeJugada(partida, n, extra||{});
   if(!ej){toast("Un pase no se puede convertir en ejercicio");return null;}
   ej.id="e-"+Math.random().toString(36).slice(2,10);
-  ej.fecha=ahoraISO();
+  ej.fecha=ahoraISO();ej.autor=miNombre();
   if(!ej.titulo)ej.titulo=(partida.titulo||"Partida")+" · jugada "+n;
   const v=validarEjercicio(ej);
   if(!v.ok){toast("No se pudo crear: "+v.errores[0]);return null;}
@@ -1473,19 +1517,19 @@ function manoHTML(fichas){
 /* Los marcados sirven para imprimir una hoja con ellos. */
 const ejMarcados=new Set();
 function htmlEjercicios(filtros){
-  const todos=todosEjercicios(),lista=filtrar(todos,filtros);
+  const todos=conApp(todosEjercicios()),lista=filtrar(todos,filtros);
   return `<p class="muted">Los del Taller vienen con la app. Para hacer uno tuyo, juega una mano y, en la jugada que quieras, entra en «Guardar».</p>`+barraFiltros(todos,filtros)+(lista.filter(e=>!e.taller).reverse().concat(lista.filter(e=>e.taller)).map(ej=>{
       const r=resumenClasificacion(ej.clasificacion);
       return `<div class="item"><input type="checkbox" data-ejsel value="${ej.id}"${ejMarcados.has(ej.id)?" checked":""} aria-label="Marcar para imprimir">
         <div>${htmlSeguro(ej.titulo||"(sin título)")}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
         <button class="btn gold" data-ejres="${ej.id}">Resolver</button><button class="btn" data-ejver="${ej.id}">Solución</button>
-        ${ej.taller?"":`<button class="btn" data-ejclas="${ej.id}">Clasificar</button><button class="btn" data-ejdel="${ej.id}">Borrar</button>`}</div>`;
+        <button class="btn" data-ejclas="${ej.id}">Clasificar</button>${ej.taller?"":`<button class="btn" data-ejdel="${ej.id}">Borrar</button>`}</div>`;
     }).join("")||`<p>No hay ejercicios con esos filtros.</p>`)+
     (hayFiltro(filtros)?"":MANOS_TALLER.map((m,i)=>`<div class="item"><div>${m.titulo}<small>Las cuatro manos, para jugarla</small></div><button class="btn" data-tmano="${i}">Jugar</button></div>`).join(""))+
     (lista.length?`<div class="btnrow"><button class="btn" id="ejImprimir">Imprimir hoja</button><button class="btn" id="ejTodos">Marcar todos (${lista.length})</button></div>`:"");
 }
 function conectaEjercicios(filtros){
-  const todos=todosEjercicios(),lista=filtrar(todos,filtros);
+  const todos=conApp(todosEjercicios()),lista=filtrar(todos,filtros);
   const cada=(attr,f)=>document.querySelectorAll(`#dpanel [data-${attr}]`).forEach(b=>b.onclick=()=>f(b.dataset[attr]||b.value,b));
   conectarFiltros(todos,filtros,panelEjercicios);
   cada("ejsel",(id,b)=>{if(b.checked)ejMarcados.add(id);else ejMarcados.delete(id);});
@@ -1494,7 +1538,7 @@ function conectaEjercicios(filtros){
   cada("tmano",i=>{Mesa.nuevaMano(MANOS_TALLER[i].manos.map(m=>m.slice()),0);juego.partida.titulo=MANOS_TALLER[i].titulo;clearPanel();});
   cada("ejclas",id=>clasificarEjercicio(id,filtros));
   cada("ejdel",id=>{
-    const ej=todos.find(e=>e.id===id);
+    const ej=leerEjercicios().find(e=>e.id===id);
     guardarEjercicios(leerEjercicios().filter(e=>e.id!==id));ejMarcados.delete(id);panelEjercicios(filtros);
     toast("Ejercicio borrado",[["Deshacer",()=>{guardarEjercicios(leerEjercicios().concat([ej]));panelEjercicios(filtros);}]]);
   });
@@ -1515,6 +1559,12 @@ function conectarFiltros(lista, filtros, refresca){
     refresca(Object.assign({},filtros,{temas:[...t]}));
   });
 }
+/* El porque, junto a la solucion: temas, lo que informa y por que no las otras. */
+function porQueHTML(ej){
+  const c=normalizarClas(ej.clasificacion),no=ej.descartadas||{},l=(t,x)=>x?`<div style="margin-top:4px"><b>${t}</b> ${x}</div>`:"";
+  return l("Por qué:",nombresTemas(c.temas).join(", "))+l("Informa:",c.informa.map(nombreInforma).join("; "))+
+    Object.keys(no).map(f=>l(f+", no:",htmlSeguro(no[f]))).join("");
+}
 function verEjercicio(id, filtros){
   const ej=todosEjercicios().find(e=>e.id===id);
   if(!ej)return;
@@ -1527,7 +1577,7 @@ function verEjercicio(id, filtros){
     <div class="probpanel" style="margin-top:8px">
       <div class="muted">Solución</div>
       <div style="font-weight:800">${solucionTextoEjercicio(ej)}</div>
-      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${ej.explicacion.replace(/</g,"&lt;")}</div>`:""}
+      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${ej.explicacion.replace(/</g,"&lt;")}</div>`:""}${porQueHTML(ej)}
     </div>
     <div class="btnrow grow" style="margin-top:8px">
       <button class="btn ghost" id="ejVolver">Volver a ejercicios</button></div>`);
@@ -1622,7 +1672,7 @@ function compararEjercicio(ej,intento,ia){
     <div class="probpanel" style="margin-top:8px">
       <div class="muted">${rotSol}</div>
       <div style="font-weight:800">${solucionTextoEjercicio(ej)}</div>
-      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${htmlSeguro(ej.explicacion)}</div>`:""}
+      ${ej.explicacion?`<div class="muted" style="margin-top:4px">${htmlSeguro(ej.explicacion)}</div>`:""}${porQueHTML(ej)}
     </div>
     ${vista?`<div class="probpanel" style="margin-top:8px">
       <div class="muted">Viendo las cuatro manos, la IA jugaría</div>
@@ -1636,22 +1686,35 @@ function compararEjercicio(ej,intento,ia){
     <div class="muted" style="margin-top:8px">«Son principios. No son dogmas. No son leyes.» (Taller, Teoría, lámina 10) Tu respuesta queda guardada en este dispositivo.</div>`);
 }
 function clasificarEjercicio(id, filtros){
-  const l=leerEjercicios(), ej=l.find(e=>e.id===id);
+  const ej=todosEjercicios().find(e=>e.id===id);
   if(!ej)return;
+  const sol=ej.solucion.ficha,tambien=(ej.solucion.tambien||[]).map(x=>x.ficha),no=ej.descartadas||{};
+  const pos=posicionEjercicio(ej),otras=pos.ends?[...new Set(Intentos.jugadasPosibles(manoDeEjercicio(ej),pos.ends).map(x=>x.ficha))].filter(f=>f!==sol&&tambien.indexOf(f)<0):[];
   dpanel("Clasificar",`
-    <label class="fld">Título</label>
-    <input id="ejTitulo" class="txtcampo" value="${(ej.titulo||"").replace(/"/g,"&quot;")}">
+    ${ej.taller?`<p><b>${htmlSeguro(ej.titulo)}</b></p>`:`<label class="fld">Título</label>
+    <input id="ejTitulo" class="txtcampo" value="${(ej.titulo||"").replace(/"/g,"&quot;")}">${campoAutor("ejAutor",ej.autor)}`}
+    <p class="muted">La app ya sabe: ${deducidoTexto(ej)}.</p>
+    <p>Se juega <b>${solucionTextoEjercicio(ej)}</b></p>
     ${editorClasificacion(ej.clasificacion,"ejc")}
+    ${otras.length?`<details${Object.keys(no).length?" open":""}><summary>Por qué no las otras</summary>${otras.map(f=>
+      `<label class="campo">${f} <input type="text" class="txtcampo" data-porqueno="${f}" value="${htmlSeguro(no[f]).replace(/"/g,"&quot;")}"></label>`).join("")}</details>`:""}
     <label class="fld">Explicación</label>
     <textarea id="ejExpl" class="txtpartida" style="min-height:60px">${(ej.explicacion||"").replace(/</g,"&lt;")}</textarea>
     <div class="btnrow grow" style="margin-top:8px">
       <button class="btn gold" id="ejOk">Guardar</button>
       <button class="btn ghost" id="ejCancel">Cancelar</button></div>`);
   $("#ejOk").onclick=()=>{
-    ej.titulo=$("#ejTitulo").value.trim();
-    ej.explicacion=$("#ejExpl").value;
-    ej.clasificacion=leerEditorClasificacion("ejc");
-    guardarEjercicios(l); toast("Clasificado"); panelEjercicios(filtros);
+    const c={clasificacion:leerEditorClasificacion("ejc"),explicacion:$("#ejExpl").value,descartadas:{}};
+    document.querySelectorAll("#dpanel [data-porqueno]").forEach(i=>{const t=i.value.trim();if(t)c.descartadas[i.dataset.porqueno]=t;});
+    let bien;
+    if(ej.taller)bien=guardarNotas(leerNotas().filter(x=>x.id!==id).concat([Object.assign({id:id},c)]));
+    else{
+      const l=leerEjercicios(),e=l.find(x=>x.id===id);if(!e)return;
+      c.titulo=$("#ejTitulo").value.trim();c.autor=$("#ejAutor").value.trim();recuerdaNombre(c.autor);
+      Object.assign(e,c);if(!Object.keys(e.descartadas).length)delete e.descartadas;
+      bien=guardarEjercicios(l);
+    }
+    if(bien){toast("Clasificado"); panelEjercicios(filtros);}
   };
   $("#ejCancel").onclick=()=>panelEjercicios(filtros);
 }

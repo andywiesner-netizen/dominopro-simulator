@@ -40,6 +40,12 @@ t("si cambió en los dos, quedan las dos", dos.dobles === 1 && dos.partidas.leng
 t("lo recibido no se toca", JSON.stringify(cambiado) === antes);
 t("y repetirla no añade una tercera", suma(C.juntar(Object.assign({ autor: "a-pc" }, dos), l.copia)) === 0);
 
+const conNotas = Object.assign({}, pc, { notas: [{ id: "taller-practica-l03-a", clasificacion: { temas: ["tema-indicar", "<b>"], informa: ["gusta-1"] }, explicacion: "x", descartadas: { "1-2": "porque no", "<b>": "x" } }] });
+conNotas.ejercicios = [Object.assign(ejer("e-9"), { autor: "Andy", descartadas: { "0-0": "no" } })];
+const cn = abre(conNotas), jn = C.juntar(vacio, cn.copia);
+t("viajan quién lo puso, el porqué y las notas del Taller, limpias", cn.malos === 0 && jn.ejercicios[0].autor === "Andy" && jn.ejercicios[0].descartadas["0-0"] === "no" &&
+  JSON.stringify(jn.notas[0]) === JSON.stringify({ id: "taller-practica-l03-a", clasificacion: { temas: ["tema-indicar"], informa: ["gusta-1"] }, explicacion: "x", descartadas: { "1-2": "porque no" } }), JSON.stringify(jn.notas));
+
 t("otro archivo: lo dice", !!C.leer("hola").error && !!C.leer("{}").error && !!C.leer("null").error);
 t("versión futura: lo dice", /más nueva/.test(C.leer(JSON.stringify({ tipo: C.TIPO, version: 2 })).error));
 const mala = clon(pc); mala.partidas[0].id = '"><img src=x>'; mala.partidas[1].partida.jugadas[1].ficha = "0-0"; mala.ejercicios[0].solucion.ficha = "<b>";

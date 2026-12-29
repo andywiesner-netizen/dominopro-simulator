@@ -86,6 +86,18 @@ paneles. Los paneles se cierran con ESC y se arrastran por el título.
 
 Los otros tres jugadores mueven con el sugeridor, solo con lo que cada uno sabe.
 
+## Clasificar, y decir por qué
+
+En «Clasificar» se marca **por qué se juega así** (temas), **qué informa** al
+compañero («Me gustan los 3», «No tengo más 2») y **por qué no las otras**
+fichas. Sirve para tus ejercicios y para los del Taller; lo anotado sobre estos
+se guarda aparte (`taller_notas_v1`) y va en la copia de seguridad.
+
+La app calcula sola la posición (1 a 4), la piedra que juega, la salida y el
+tipo de mano (Taller, Teoría, láminas 3, 4 y 12). Todo se puede filtrar, también
+quién lo puso y si la app jugaría lo mismo. La app **no cambia sus pesos sola**:
+los ejercicios con su porqué son los casos con los que se corrige y se mide.
+
 ## Resolver un ejercicio
 
 En **Ejercicios → Resolver** el alumno decide primero, sobre la misma mesa y sin

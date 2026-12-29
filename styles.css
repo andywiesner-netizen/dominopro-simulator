@@ -196,3 +196,9 @@
   .opcionia .rotulo, .row .rotulo{color:var(--gold); font-size:.7rem; font-weight:800;}
   .razon{font-size:.76rem; margin-top:4px;}
   .razon .fuente{display:block; color:var(--dim); font-size:.68rem;}
+
+  .filejes{display:grid; grid-template-columns:1fr 1fr; gap:6px 12px;}
+  .filcampo{display:block; min-width:0; font-size:.8rem;}
+  .filcampo select{width:100%;}
+  .fila-dice{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 10px; margin-top:6px; font-size:.85rem;}
+  #dpanel details>summary{cursor:pointer; min-height:36px; display:list-item; padding-top:8px;}

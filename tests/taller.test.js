@@ -7,6 +7,10 @@ const t = (nombre, cond, extra) => { if (!cond) fallos++; console.log((cond ? " 
 const norm = f => f.split("-").sort().join("-");
 
 t("34 decisiones, ids únicos", T.length === 34 && new Set(T.map(e => e.id)).size === 34, T.length + "");
+t("lo que informa y las descartadas son válidos", T.every(e => {
+  const K = require("../clasificacion.js"), pos = E.posicionEjercicio(e), l = pos.ends ? I.jugadasPosibles(E.manoDeEjercicio(e), pos.ends).map(x => x.ficha) : [];
+  return K.erroresClas(e.clasificacion).length === 0 && Object.keys(e.descartadas || {}).every(f => l.includes(f) && f !== e.solucion.ficha);
+}));
 t("la lámina 30 reparte las 28 fichas", M[0].manos.every(m => m.length === 7) && new Set(M[0].manos.flat()).size === 28);
 T.forEach(e => {
   const v = E.validarEjercicio(e), pos = E.posicionEjercicio(e), mano = E.manoDeEjercicio(e), orden = "SENO";

@@ -10,7 +10,8 @@ const Copia = (() => {
   const nodo = typeof module !== "undefined" && module.exports;
   const P = nodo ? require("./partida.js") : { validar };
   const E = nodo ? require("./ejercicios.js") : { validarEjercicio };
-  const TIPO = "dominopro-copia", VERSION = 1, LISTAS = ["partidas", "ejercicios", "intentos"];
+  const K = nodo ? require("./clasificacion.js") : { paraGuardar };
+  const TIPO = "dominopro-copia", VERSION = 1, LISTAS = ["partidas", "ejercicios", "intentos", "notas"];
   const idBueno = id => typeof id === "string" && /^[\w-]{1,80}$/.test(id);
   const uno = (v, l) => (l.indexOf(v) >= 0 ? v : null);
   const texto = v => (typeof v === "string" ? v : "");
@@ -33,10 +34,15 @@ const Copia = (() => {
     return j;
   }
   function partidaLimpia(p) {
-    p.titulo = texto(p.titulo); p.notas = texto(p.notas);
+    p.titulo = texto(p.titulo); p.notas = texto(p.notas); if ("autor" in p) p.autor = texto(p.autor);
     p.etiquetas = (Array.isArray(p.etiquetas) ? p.etiquetas : []).filter(x => typeof x === "string");
     p.jugadas.forEach((j, i) => { j.n = i + 1; marcas(j); });
     return p;
+  }
+  function descarta(e) {
+    const no = {};
+    Object.keys(e.descartadas || {}).forEach(f => { if (/^[0-6]-[0-6]$/.test(f) && texto(e.descartadas[f])) no[f] = e.descartadas[f]; });
+    if (Object.keys(no).length) e.descartadas = no; else delete e.descartadas;
   }
   const PRUEBA = {
     partidas(e) {
@@ -53,7 +59,15 @@ const Copia = (() => {
       partidaLimpia(e.partida); marcas(e.solucion);
       delete e.solucion.tambien;
       e.titulo = texto(e.titulo); e.explicacion = texto(e.explicacion);
+      if ("autor" in e) e.autor = texto(e.autor);
+      descarta(e);
       return e;
+    },
+    // lo anotado sobre los ejemplos del Taller
+    notas(x) {
+      const r = { id: x.id, clasificacion: K.paraGuardar(x.clasificacion), explicacion: texto(x.explicacion), descartadas: x.descartadas };
+      descarta(r); r.descartadas = r.descartadas || {};
+      return /^taller-/.test(x.id) ? r : null;
     },
     intentos(i) {
       const clave = c => c === null || /^[0-6]-[0-6]:([0-6]|salida)$/.test(c);
@@ -98,7 +112,7 @@ const Copia = (() => {
   function juntar(mio, copia) {
     const r = { nuevos: {}, dobles: 0 };
     LISTAS.forEach(k => {
-      const lista = mio[k].slice(), hay = new Map(lista.map(x => [x.id, x]));
+      const lista = (mio[k] || []).slice(), hay = new Map(lista.map(x => [x.id, x]));
       r.nuevos[k] = 0;
       copia[k].forEach(orig => {
         const x = clon(orig);
@@ -106,7 +120,7 @@ const Copia = (() => {
         if (k === "intentos" && copia.autor && x.autor_id === copia.autor) x.autor_id = mio.autor;
         const ya = hay.get(x.id);
         if (ya) {
-          if (k === "intentos") return;                   // una respuesta no se edita
+          if (k === "intentos" || k === "notas") return;  // una respuesta no se edita; de una nota manda la de aqui
           // lo mio puede ser de antes de la limpieza: se compara limpio
           const limpio = PRUEBA[k](clon(ya));
           if (huella(limpio || ya) === huella(x)) return;
