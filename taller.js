@@ -1,7 +1,8 @@
 "use strict";
 /* ================= EJEMPLOS DEL TALLER =================
    Taller de domino, Practica: las laminas de Andy, tal como estan. Cada linea
-   es una decision; `nota` copia lo que dicen sus notas. Lo que la lamina no
+   es una decision; `nota` copia lo que dicen sus notas y `autor`, lo que Andy aclaro
+   despues (el 29 de diciembre de 2026). Lo que la lamina no
    dice (sistema, tanteo, manos ajenas) queda sin poner.
 
    A, B, C y D se sientan en ese orden: Sur, Este, Norte y Oeste.
@@ -22,7 +23,10 @@ const EJERCICIOS_TALLER = (() => {
     { l: 6, j: "B", t: "Respuesta al 3-3", mano: B6, antes: "A 3-3 CPP", sol: "1-3 CPP", app: "Las láminas 8 y 9 repiten esta mano y dicen «3-1 ni ni»." },
     { l: 6, j: "C", t: "Mostrar los seises", mano: "3-6 6-2 4-6 5-1 2-0 3-5", antes: "A 3-3 CPP, B 1-3 CPP", sol: "3-6@3 SPP", nota: "Mostrando los 6", temas: ["indicar"], app: "La lámina repite el 2-6: se muestran las seis fichas distintas." },
     { l: 7, j: "C", t: "Más corta", mano: "3-6 0-2 2-6 4-6 5-1 3-5", antes: "A 3-3 CPP, B 1-3 CPP", sol: "3-5@3 CPP", nota: "Más corta", app: "La lámina repite el 0-2: se muestran las seis fichas distintas." },
-    { l: 9, j: "C", t: "Por el 1 o por el 3", mano: "3-6 3-2 1-0 4-6 5-1 2-6 3-5", antes: "A 3-3 CPP, B 1-3", sol: "0-1@1" },
+    { l: 8, j: "C", t: "Mayoría de 3", mano: "3-6 3-2 1-6 4-6 5-1 2-0 3-5", antes: "A 3-3 CPP, B 1-3", sol: "1-6@1 CPP", nota: "3-2? No. Hay mayoría de 3",
+      autor: "Para no tapar el 3, porque tenemos mayoría de 3. El 1-6 es la mejor piedra que acompaña al 1." },
+    { l: 9, j: "C", t: "Por el 1 o por el 3", mano: "3-6 3-2 1-0 4-6 5-1 2-6 3-5", antes: "A 3-3 CPP, B 1-3", sol: "1-5@1 CPP", tambien: "2-3@3 CPP",
+      autor: "La lámina dice 1-0, y es un error: das un blanco que no sabes de quién es y te quedas sin blancos. Lo correcto es 1-5 CPP o 3-2 CPP." },
     { l: 10, j: "A", t: "Salida sin doble", mano: "3-5 3-4 4-1 0-4 0-5 1-6 2-2", sol: "3-5 CPP" },
     { l: 10, j: "B", t: "Respuesta al 3-5", mano: "0-0 5-5 3-1 3-0 5-6 2-4 2-5", antes: "A 3-5 CPP", sol: "5-5 CPP" },
     { l: 11, j: "A", t: "Salida sin doble", mano: "3-5 3-4 4-1 1-3 0-5 1-6 2-2", sol: "3-5 CPP" },
@@ -77,7 +81,8 @@ const EJERCICIOS_TALLER = (() => {
     const id = "taller-practica-l" + String(x.l).padStart(2, "0") + "-" + x.j.toLowerCase();
     const ej = E.desdeJugada({ version: 1, id: null, titulo: "", manos: manos, salidor: "S", jugadas: jugadas, jugadores: {} }, jugadas.length, {
       id: id, titulo: "Taller " + x.l + " · " + x.t, origen: "taller",
-      explicacion: [x.nota ? "Nota de la lámina: «" + x.nota + "»." : "La lámina da la jugada, sin explicarla.", x.app].filter(Boolean).join(" "),
+      explicacion: [x.nota ? "Nota de la lámina: «" + x.nota + "»." : x.autor ? "" : "La lámina da la jugada, sin explicarla.",
+        x.autor ? "Andy: «" + x.autor + "»" : "", x.app].filter(Boolean).join(" "),
       clasificacion: { origen: "taller", sistema: null, temas: (x.temas || []).map(t => "tema-" + t) },
     });
     if (tambien) ej.solucion.tambien = [{ ficha: tambien.ficha, lado: tambien.lado }];

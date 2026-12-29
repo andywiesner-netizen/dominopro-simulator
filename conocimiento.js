@@ -754,6 +754,7 @@ const PESOS_SUGERENCIA = {
   encimaSalidaContrario:   5,   // P5/P6 por encima de la salida del contrario
   debajoSalidaCompanero:   5,   // P7/P8 por debajo de la salida del compañero
   generarFuerzaPropia:     6,   // P4  abre un palo donde tienes fuerza
+  acompanada:              2,   // por cada ficha que te queda del numero que abres (hasta 3)
   irseDeLaFalla:          26,   // sueltas la huerfana pudiendo soltar una con apoyo
   frenoFuerzaEnFalla:    0.3,   // ...pero sin prisa si mandas en el numero por el que juegas
   gastarLlave:           -12,   // gastas tu unica ficha de un numero abierto teniendo otra jugada
@@ -1090,7 +1091,14 @@ function sugerirJugada(estado) {
     // de lo que declarase al salir; si lo ha vuelto a tocar, es señal aparte.
     const soloDeLaSalida = nRepe !== null && salidorCompanero &&
       palosSalida.includes(nRepe) && !otrasDelCompanero.has(nRepe);
-    if (nSal !== null && nSal !== undefined)
+    /* Taparle el palo no es repetirselo. Entre lo suyo jugado y lo que tengo,
+       cuatro de siete ya es mayoria: ese palo nos conviene abierto (Andy,
+       lamina 8 de Practica). */
+    const suyasDelPalo = secuencia.filter(q => q.jugador === companero && ficha(q.ficha).includes(m.castiga)).length;
+    if (repiteCas && !repiteGen && suyasDelPalo + misDelPalo(m.castiga) >= 4)
+      razones.push({ peso: 0, aviso: true, principio: "P2", texto: "taparia el " + NOMBRE_PALO[m.castiga] +
+        " que abrio tu compañero, y entre los dos tienen mayoria" });
+    else if (nSal !== null && nSal !== undefined)
       suma(P.repetirSalidaFuerte, "repite el " + NOMBRE_PALO[nSal] + ", la salida sin pensada de tu compañero", "P2+");
     else if (companeroBuenJuego && soloDeLaSalida)
       suma(P.repetirSalidaCalidad, "repite el " + NOMBRE_PALO[nRepe] + ", con el que tu compañero salio declarando buen juego", "P2");
@@ -1175,6 +1183,10 @@ function sugerirJugada(estado) {
       if (companeroMalJuego)
         suma(P.iniciativaPropia, "tu compañero salio con juego malo: lleva tu la mano por " + NOMBRE_PALO[m.genera], "P4");
     }
+
+    const quedan = resto.filter(t => t[0] === m.genera || t[1] === m.genera).length;
+    if (quedan) suma(P.acompanada * Math.min(3, quedan), "te queda" + (quedan > 1 ? "n " + quedan + " fichas" : " 1 ficha") +
+      " mas de " + NOMBRE_PALO[m.genera], "acompañada");
 
     // irse de la falla / seguro
     const rI = puedo(m.nuevas[0]), rD = puedo(m.nuevas[1]);

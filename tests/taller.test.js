@@ -6,7 +6,7 @@ let fallos = 0;
 const t = (nombre, cond, extra) => { if (!cond) fallos++; console.log((cond ? "  ok     " : "  FALLA  ") + nombre + (cond || !extra ? "" : "\n          " + extra)); };
 const norm = f => f.split("-").sort().join("-");
 
-t("33 decisiones, ids únicos", T.length === 33 && new Set(T.map(e => e.id)).size === 33, T.length + "");
+t("34 decisiones, ids únicos", T.length === 34 && new Set(T.map(e => e.id)).size === 34, T.length + "");
 t("la lámina 30 reparte las 28 fichas", M[0].manos.every(m => m.length === 7) && new Set(M[0].manos.flat()).size === 28);
 T.forEach(e => {
   const v = E.validarEjercicio(e), pos = E.posicionEjercicio(e), mano = E.manoDeEjercicio(e), orden = "SENO";
@@ -28,6 +28,13 @@ casos.forEach(c => c.decisiones.forEach(d => {
     JSON.stringify(e.partida.manos[e.jugador].slice().sort()) === JSON.stringify(c.manos[d.jugador].fichas.map(norm).sort()));
 }));
 t("la solución de texto dice las dos que admite la lámina 19", E.solucionTextoEjercicio(T.find(e => e.id === "taller-practica-l19-a")) === "2-5 por la izquierda (o quizá 1-5)", E.solucionTextoEjercicio(T.find(e => e.id === "taller-practica-l19-a")));
+console.log("Láminas 8 y 9, con lo que dijo Andy");
+{
+  const o = n => I.opcionesIA(T.find(x => x.id === "taller-practica-l0" + n + "-c")), o8 = o(8), tres = o8.opciones.find(x => x.ficha === "2-3");
+  t("8: la app juega 1-6 CPP", o8.opciones[0].ficha === "1-6" && o8.opciones[0].pensadas.every(p => p.marca === "CPP"), JSON.stringify(o8.opciones[0].pensadas));
+  t("8: el 3-2 avisa de que tapa un palo con mayoría, y no cuenta como repetir", tres.contras.some(r => /^taparia el treses/.test(r.texto)) && !tres.razones.some(r => r.principio === "P2"));
+  t("9: la app juega una de las dos de Andy", ["1-5", "2-3"].includes(o(9).opciones[0].ficha));
+}
 console.log("Lámina 24, con los criterios de Andy");
 {
   const C = require("../conocimiento.js"), P = require("../partida.js");
