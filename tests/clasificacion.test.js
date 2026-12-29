@@ -33,7 +33,7 @@ OTROS.forEach(f => {
     });
 });
 t("ningun tema escrito a mano fuera de clasificacion.js", colados.length === 0, colados.join("\n           "));
-t("los 19 temas del taller estan", C.TEMAS.length === 19, String(C.TEMAS.length));
+t("los 19 temas del taller y los 5 de Andy", C.TEMAS.length === 24, String(C.TEMAS.length));
 t("ningun id repetido", new Set(ids).size === ids.length);
 t("cada tema tiene nombre", C.TEMAS.every(x => x.id && x.nombre));
 
@@ -51,6 +51,25 @@ eq("la jugada 1 es la salida", C.momentoSugerido(1), "salida");
 eq("la 3 es primera vuelta", C.momentoSugerido(3), "primera");
 eq("la 9 es medio juego", C.momentoSugerido(9), "medio");
 eq("con 3 fichas en mano, cierre", C.momentoSugerido(9, 3), "cierre");
+
+console.log("\n--- lo que informa, y lo que se calcula solo ---");
+eq("solo dichos y numeros que existen", C.paraGuardar({ informa: ["gusta-3", "gusta-7", "gusta", "xx-2", "gusta-3"] }), { informa: ["gusta-3"] });
+eq("ida y vuelta por texto", C.clasDesdeTexto(C.clasATexto({ informa: ["gusta-3", "no-tengo-2"], temas: ["tema-soltar-doble"] })),
+  { temas: ["tema-soltar-doble"], informa: ["gusta-3", "no-tengo-2"] });
+eq("se lee bien", C.nombreInforma("no-tengo-2"), "No tengo más 2");
+{
+  const L = require("../taller.js").EJERCICIOS_TALLER, de = id => C.deducir(L.find(e => e.id === "taller-practica-" + id));
+  eq("lámina 3, A: sale con doble en cuarta", [de("l03-a").posicion, de("l03-a").piedra, de("l03-a").salida], [["1"], ["1"], ["cuarta"]]);
+  eq("lámina 6, A: doble en segunda, como dice la lámina", de("l06-a").salida, ["segunda"]);
+  eq("lámina 25, A: segunda piedra, ficha mixta", [de("l25-a").posicion, de("l25-a").piedra, de("l25-a").salida], [["1"], ["2"], ["mixta"]]);
+  eq("lámina 24, C: posición 3, y no cuenta la mano de A", [de("l24-c").posicion, de("l24-c").salida], [["3"], ["doble"]]);
+  eq("con la mano incompleta no se inventa el tipo", [de("l27-d").calidad, de("l27-d").cantidad], [[], []]);
+  const m = f => C.deducir({ jugador: "S", n: 1, partida: { salidor: "S", manos: { S: f }, jugadas: [{ jugador: "S", ficha: f[0] }] } });
+  eq("poderosa y baja", [m(["0-0", "0-1", "0-2", "0-3", "1-4", "2-5", "1-6"]).calidad.includes("poderosa"), m(["0-0", "0-1", "0-2", "0-3", "1-4", "2-5", "1-6"]).cantidad], [true, ["baja"]]);
+  eq("equilibrada: sin fallas y maximo 3 de un palo (Andy)", m(["0-1", "0-2", "1-3", "2-4", "3-5", "4-6", "5-6"]).calidad, ["buena", "equilibrada"]);
+  eq("filtros nuevos", [C.filtrar(L, { posicion: "4" }).length, C.filtrar(L, { autor: "Andy" }).length === L.length, C.filtrar(L, { autor: "Otro" }).length,
+    C.filtrar(L, { informa: "gusta" }).every(e => e.clasificacion.informa.some(x => /^gusta-/.test(x))), C.hayFiltro({ piedra: "1" })], [3, true, 0, true, true]);
+}
 
 /* ========== 2. el viaje por texto y por enlace ========== */
 function partidaDePrueba() {

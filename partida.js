@@ -127,6 +127,9 @@ function desdeEstado(estado, opciones) {
       veredicto: h.veredicto || null,
       comentario: h.comentario || "",
     };
+    // «CPP larga» (Taller, Practica, lamina 15): es una CPP, y se anota aparte
+    // para que todo lo que lee CPP siga leyendola
+    if (h.larga && j.pensada === "CPP") j.larga = true;
     // la clasificacion viaja como el veredicto y el comentario; partida.js no
     // la interpreta, solo la lleva: quien manda sobre los ejes es clasificacion.js
     if (h.clasificacion) j.clasificacion = h.clasificacion;
@@ -183,6 +186,7 @@ function posicionEn(partida, n) {
     while (i < hechas.length && hechas[i].pase) i++;
     if (i < hechas.length) {
       sq.pensada = hechas[i].pensada || null;
+      sq.larga = !!hechas[i].larga;
       sq.sistema = hechas[i].sistema || null;
       sq.clasificacion = hechas[i].clasificacion || null;
       sq.veredicto = hechas[i].veredicto || null;
@@ -210,7 +214,7 @@ function posicionEn(partida, n) {
   const hist = hechas.map(j => j.pase
     ? { jugador: asiento(j.jugador), paso: true, pensada: null, veredicto: j.veredicto || null, comentario: j.comentario || null }
     : { jugador: asiento(j.jugador), ficha: norm(j.ficha), punta: j.lado || null,
-        pensada: j.pensada || null, sistema: j.sistema || null,
+        pensada: j.pensada || null, larga: !!j.larga, sistema: j.sistema || null,
         clasificacion: j.clasificacion || null,
         veredicto: j.veredicto || null, comentario: j.comentario || null });
 
@@ -242,7 +246,7 @@ function estadoPara(partida, n, jugador) {
   if (miMano === null || miMano === undefined) return null;
 
   const primera = (partida.jugadas || []).find(j => !j.pase) || null;
-  return {
+  const e = {
     yo: p,
     miMano: miMano.slice(),
     ends: pos.ends,
@@ -255,6 +259,8 @@ function estadoPara(partida, n, jugador) {
     convenio: pos.convenio,
     pasesSeguidos: pos.passes,
   };
+  if (partida.larga) e.larga = true;    // en esta mesa existe la pensada larga
+  return e;
 }
 
 /* truncar(partida, n, extra) -> copia con las n primeras jugadas y la marca
@@ -403,7 +409,7 @@ function aTexto(partida) {
     if (j.pase) { L.push(j.n + ". " + j.jugador + " pasa"); return; }
     let s = j.n + ". " + j.jugador + " " + j.ficha;
     if (j.lado) s += " " + j.lado;
-    if (j.pensada) s += " " + j.pensada + (SUFIJO[j.sistema] || "");
+    if (j.pensada) s += " " + j.pensada + (SUFIJO[j.sistema] || "") + (j.larga ? " larga" : "");
     if (j.veredicto) s += " " + VEREDICTOS[j.veredicto];
     if (j.comentario) s += ' "' + j.comentario.replace(/"/g, "'") + '"';
     L.push(s);
@@ -566,6 +572,7 @@ function desdeTexto(texto) {
           j.pensada = u.slice(0, 3);
           if (u.length > 3) j.sistema = POR_SUFIJO[u[4]];
         }
+        else if (u === "LARGA" && j.pensada === "CPP") j.larga = true;
         else if (POR_SIMBOLO[x]) j.veredicto = POR_SIMBOLO[x];
         else if (/^(correcta|dudosa|error)$/i.test(x)) j.veredicto = x.toLowerCase();
         else errores.push({ texto: 'no entiendo "' + x + '" en la jugada ' + n, linea: nLinea });

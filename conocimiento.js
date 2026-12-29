@@ -505,6 +505,8 @@ function creenciaSistemas(secuencia, pases) {
       if (s.jugador !== j) return;
       const esSalida = s.castiga === null || s.castiga === undefined;
       if (esSalida) return;                       // la salida la manda el convenio
+      // encabezado se marca igual con todos los sistemas: no distingue nada
+      if (s.pensada && _cabezaEnSecuencia(sec.filter(x => (x.orden || 0) < (s.orden || 0)).map(x => x.ficha), s)) return;
       const despues = sec.filter(x => x.jugador === j && (x.orden || 0) > (s.orden || 0));
       const pd = pas.filter(x => x.jugador === j && (x.orden || 0) > (s.orden || 0));
       let ev;
@@ -606,7 +608,7 @@ function leerPensadas(secuencia, sistemas, opciones) {
   const puestas = { 0: 0, 1: 0, 2: 0, 3: 0 };
   let duenoPunta = [null, null];
 
-  (secuencia || []).forEach(s => {
+  (secuencia || []).forEach((s, indice) => {
     const cfg = configJugador((sistemas || {})[s.jugador]);
     const t = ficha(s.ficha);
     const esSalida = s.castiga === null || s.castiga === undefined;
@@ -639,6 +641,20 @@ function leerPensadas(secuencia, sistemas, opciones) {
     const deduce = !!cre || (cfg.sistema === "combinado" && !sis);
 
     let n = null, dice = null, opcs = null, coinciden = false;
+    const cabeza = esSalida ? null : _cabezaEnSecuencia(secuencia.slice(0, indice).map(x => x.ficha), s);
+    if (cabeza) {
+      if (cabeza.tipo === "larga") dice = "penso largo y dejo el " + cabeza.v;
+      else {
+        n = cabeza.da;
+        if (s.pensada === "SPP") anota(s.jugador, "fuerte", n, 1);
+        dice = "se fue de la cabeza del " + cabeza.v + (s.pensada === "SPP" ? " y le gusta el " : " y no le gusta el ") + n;
+      }
+      notas.push({ jugador: s.jugador, ficha: s.ficha, pensada: s.pensada, sistema: null,
+                   sistemaDeclarado: cfg.sistema, creencia: null, convencion: null, esSalida: false, deducida: false,
+                   opciones: null, coinciden: true, avance: +avance.toFixed(3), dominio: dominio,
+                   numero: n, dice: dice, cabeza: cabeza });
+      tras(); return;
+    }
 
     if (esSalida && convenioMesa(cfg) === "calidad") {
       por[s.jugador].juego = s.pensada === "SPP" ? "bueno" : "malo";
@@ -733,11 +749,14 @@ const PESOS_SUGERENCIA = {
   generarFallaContrario:  11,   // P10 genera un palo donde un contrario pasó
   generarPaloContrario:   -8,   // P10 genera un palo que abrió un contrario
   cuadrarBien:             7,   // P10 cuadra a un número que dominas o que fallan
+  cuadreInformativo:       6,   // cuadra a donde dice la verdad a tu compañero (Andy)
+  cuadreEnganoso:        -12,   // ...o a donde le dice lo contrario
   quedaRespuesta:          6,   // te queda al menos una punta contestable
   sinRespuesta:          -14,   // te quedas sin salida por las dos puntas
   encimaSalidaContrario:   5,   // P5/P6 por encima de la salida del contrario
   debajoSalidaCompanero:   5,   // P7/P8 por debajo de la salida del compañero
   generarFuerzaPropia:     6,   // P4  abre un palo donde tienes fuerza
+  acompanada:              2,   // por cada ficha que te queda del numero que abres (hasta 3)
   irseDeLaFalla:          26,   // sueltas la huerfana pudiendo soltar una con apoyo
   frenoFuerzaEnFalla:    0.3,   // ...pero sin prisa si mandas en el numero por el que juegas
   gastarLlave:           -12,   // gastas tu unica ficha de un numero abierto teniendo otra jugada
@@ -816,6 +835,64 @@ function sistemaPorDoctrina(secuencia, yo, cfg) {
            motivo: porMando ? porTiempo + " y " + porMando : porTiempo };
 }
 
+/* ---------- ENCABEZADO (Andy) ----------
+   Tener la septima ficha de un palo que esta en una punta. Vale tambien con el
+   doble y la ultima, y si el doble sigue fuera: al jugar la ultima, se ahorca.
+   puestas = fichas ya en la mesa. Devuelve la que encabeza y el doble si aun
+   no se ha jugado, o null si quedan mas. */
+function cabezaDe(puestas, v) {
+  const ya = new Set((puestas || []).map(f => nombreFicha(ficha(f)))), fuera = [];
+  for (let k = 0; k <= 6; k++) if (k !== v && !ya.has(nombreFicha(k < v ? [k, v] : [v, k]))) fuera.push(nombreFicha(k < v ? [k, v] : [v, k]));
+  const d = v + "-" + v, doble = !ya.has(d);
+  if (fuera.length > 1 || (!fuera.length && !doble)) return null;
+  return { v: v, ficha: fuera[0] || d, doble: fuera.length && doble ? d : null };
+}
+/* La jugada de quien pudo estar encabezado. Solo mira la mesa:
+     sale   se fue de la cabeza: jugo la ultima del palo (SPP o pensada corta)
+     larga  penso largo y jugo por el otro lado, con una cabeza en la otra punta
+   castiga y otra son las dos puntas antes de jugar. */
+function jugadaDeCabeza(puestas, f, castiga, otra, larga) {
+  if (castiga === null || castiga === undefined || otra === null || otra === undefined || castiga === otra) return null;
+  const t = ficha(f), k = nombreFicha(t);
+  if (larga) {
+    const c = cabezaDe(puestas, otra);
+    return c && c.ficha !== k ? { tipo: "larga", v: otra, ficha: c.ficha, doble: c.doble } : null;
+  }
+  const c = cabezaDe(puestas, castiga), da = t[0] === castiga ? t[1] : t[0];
+  if (!c || c.ficha !== k || da === castiga || da === otra) return null;
+  return { tipo: "sale", v: castiga, otra: otra, da: da, ficha: k, doble: c.doble };
+}
+/* lo mismo, desde una jugada de la secuencia y lo que habia antes */
+function _cabezaEnSecuencia(antes, s) {
+  return !s.ends || !s.punta ? null
+    : jugadaDeCabeza(antes, s.ficha, s.castiga, s.ends[s.punta === "I" ? 1 : 0], s.larga);
+}
+
+/* ---------- cuadre informativo (Andy, 29 de diciembre de 2026) ----------
+   Su ejemplo: sale 3-3, el segundo juega 3-5, el tercero 5-2, y el cuarto, que
+   tiene el 2-3, puede cuadrar a 3 o a 2. A quien cuadra dice si le interesan los
+   5, el palo que dio su compañero y que taparon. Solo se reconoce ese caso: el
+   cuarto, en la primera vuelta, sin pases y con salida de doble.
+     antes = las tres jugadas de la mesa; genera = el numero al que cuadra. */
+function cuadreInformativo(antes, jugador, f, genera) {
+  const a = antes || [], t = ficha(f);
+  if (!t || a.length !== 3 || a.some((x, i) => x.jugador !== (jugador + 1 + i) % 4)) return null;
+  const [s, c, r] = a.map(x => ficha(x.ficha)), v = s[0];
+  if (s[1] !== v || !tienePalo(c, v)) return null;
+  const palo = c[0] === v ? c[1] : c[0];
+  if (!tienePalo(r, palo)) return null;
+  const otro = r[0] === palo ? r[1] : r[0];
+  if (otro === palo || !tienePalo(t, v) || !tienePalo(t, otro) || (genera !== v && genera !== otro)) return null;
+  return { palo: palo, salida: v, otro: otro, a: genera, alSalidor: genera === v, companeroSPP: a[1].pensada === "SPP" };
+}
+function textoCuadre(c, pensada) {
+  if (!c.alSalidor) return "cuadra a " + c.a + " y no al salidor: no le interesan los " + c.palo + " de su compañero";
+  return "cuadra al salidor, a " + c.a + ": " + (pensada === "SPP"
+    ? "puede que le interesen los " + c.palo + " de su compañero, pero también los " + c.a
+    : "le interesan los " + c.palo + " de su compañero") +
+    (c.companeroSPP ? ". Como su compañero jugó el " + c.palo + " SPP, le interesan, y así le es más fácil repetirlos" : "");
+}
+
 /* ---------- la pensada que acompana a la jugada ----------
    En esta escuela la ficha y la pensada son UNA sola decision: no basta con
    decir que ficha, hay que decir si se juega CPP o SPP y, en combinado, con
@@ -829,6 +906,30 @@ function pensadaSugerida(estado, m, secuencia) {
   const convenio = convenioSalida(estado.convenio, cfg);
   const esSalida = !m || m.castiga === null || m.castiga === undefined;
   if (esSalida ? convenio === "ninguna" : cfg.sistema === "ninguno") return null;
+
+  /* Encabezado, la pensada dice lo de Andy, con cualquier sistema:
+       larga por el otro lado  -> no me interesa jugar la cabeza;
+       me voy de la cabeza SPP -> no tengo del otro lado y me gusta la que doy;
+       me voy de la cabeza CPP -> probablemente no tengo, y no me gusta.
+     "Me gusta" es tener fuerza en el numero que se da, como en moderno. */
+  if (!esSalida && estado.ends) {
+    const otra = estado.ends[0] === m.castiga ? estado.ends[1] : estado.ends[0];
+    const mias = fichas(estado.miMano), puestas = (secuencia || []).map(x => x.ficha);
+    const larga = estado.larga ? jugadaDeCabeza(puestas, m.ficha, m.castiga, otra, true) : null;
+    const base = { sistema: null, convencion: null, combinado: false, motivoSistema: null, aviso: null };
+    if (larga && mias.some(x => nombreFicha(x) === larga.ficha))
+      return Object.assign(base, { marca: "CPP", larga: true, cabeza: larga,
+        texto: "estás encabezado por el " + larga.v + " y juegas por el otro lado: dices que no te interesa jugar la cabeza" });
+    const sale = jugadaDeCabeza(puestas, m.ficha, m.castiga, otra, false);
+    if (sale) {
+      const gusta = analizarMano(estado.miMano, puestas).porPalo[sale.da].fuerza;
+      return Object.assign(base, { marca: gusta ? "SPP" : "CPP", cabeza: sale,
+        texto: "te vas de la cabeza del " + sale.v + ": dices que " + (gusta ? "no tienes " : "probablemente no tienes ") +
+          NOMBRE_PALO[sale.otra] + " y que " + (gusta ? "te gusta" : "no te gusta") + " el " + sale.da,
+        aviso: mias.some(x => tienePalo(x, sale.otra))
+          ? "sí tienes " + NOMBRE_PALO[sale.otra] + ": tu compañero entenderá que no" : null });
+    }
+  }
 
   // En combinado la doctrina elige con cual conviene jugarla: moderno al
   // principio y llevando la mano, clasico segun cierra y defendiendo.
@@ -979,6 +1080,17 @@ function sugerirJugada(estado) {
   // deja el numero libre para que me cuadren a el.
   const esLlave = t => ends.some(n => (t[0] === n || t[1] === n) && misDelPalo(n) === 1);
 
+  /* Cuadre informativo (Andy): a quien cuadro le dice a mi compañero si me
+     interesan los de su palo. Me interesan con tres o mas, o con el doble, o si el lo
+     jugo SPP: entonces cuadro al salidor para que lo repita mas facil
+     (Practica, laminas 22, 27 y 28). Si jugo sin marca y a mi no me
+     interesan, no se sabe y el criterio calla. */
+  const cuadreDe = m => m.nuevas[0] !== m.nuevas[1] ? null
+    : cuadreInformativo(secuencia, yo, m.ficha, m.genera);
+  // y lo que me dijo el mio, si fue el quien cuadro
+  const suCuadre = secuencia.length > 3 && secuencia[3].jugador === companero
+    ? cuadreInformativo(secuencia.slice(0, 3), companero, secuencia[3].ficha, secuencia[3].genera[0]) : null;
+
   const legales = [];
   mano.forEach(t => {
     [0, 1].forEach(i => {
@@ -1017,7 +1129,14 @@ function sugerirJugada(estado) {
     // de lo que declarase al salir; si lo ha vuelto a tocar, es señal aparte.
     const soloDeLaSalida = nRepe !== null && salidorCompanero &&
       palosSalida.includes(nRepe) && !otrasDelCompanero.has(nRepe);
-    if (nSal !== null && nSal !== undefined)
+    /* Taparle el palo no es repetirselo. Entre lo suyo jugado y lo que tengo,
+       cuatro de siete ya es mayoria: ese palo nos conviene abierto (Andy,
+       lamina 8 de Practica). */
+    const suyasDelPalo = secuencia.filter(q => q.jugador === companero && ficha(q.ficha).includes(m.castiga)).length;
+    if (repiteCas && !repiteGen && suyasDelPalo + misDelPalo(m.castiga) >= 4)
+      razones.push({ peso: 0, aviso: true, principio: "P2", texto: "taparia el " + NOMBRE_PALO[m.castiga] +
+        " que abrio tu compañero, y entre los dos tienen mayoria" });
+    else if (nSal !== null && nSal !== undefined)
       suma(P.repetirSalidaFuerte, "repite el " + NOMBRE_PALO[nSal] + ", la salida sin pensada de tu compañero", "P2+");
     else if (companeroBuenJuego && soloDeLaSalida)
       suma(P.repetirSalidaCalidad, "repite el " + NOMBRE_PALO[nRepe] + ", con el que tu compañero salio declarando buen juego", "P2");
@@ -1056,6 +1175,19 @@ function sugerirJugada(estado) {
         aprieta = true;
       }
     }
+    const cua = cuadreDe(m);
+    if (cua) {
+      const doble = mano.some(t => t[0] === cua.palo && t[1] === cua.palo);
+      const interesan = misDelPalo(cua.palo) >= 3 || doble || cua.companeroSPP, los = "los " + cua.palo + " de tu compañero";
+      const seSabe = interesan || !!secuencia[1].pensada;
+      if (!seSabe) razones.push({ peso: 0, principio: "cuadre", texto: "es un cuadre informativo, pero tu compañero jugo el " + cua.palo + " sin marca" });
+      else if (cua.alSalidor === interesan)
+        suma(P.cuadreInformativo, !interesan ? "cuadra a " + cua.a + " y no al salidor: le dices que no te interesan " + los
+          : "cuadra al salidor: le dices que te interesan " + los +
+            (cua.companeroSPP ? ", y como los jugo SPP le es mas facil repetirlos" : ""), "cuadre");
+      else suma(P.cuadreEnganoso, interesan ? "cuadra a " + cua.a + " y no al salidor: tu compañero entendera que no te interesan los " + cua.palo
+        : "cuadra al salidor: tu compañero entendera que te interesan los " + cua.palo + ", y no es asi", "cuadre");
+    }
     // el contrario salio declarando buen juego: hay que complicarselo
     if (aprieta && contrarioBuenJuego)
       suma(P.dificultarBuenJuego, "el contrario salio declarando buen juego: conviene apretarle", "P10");
@@ -1063,7 +1195,14 @@ function sugerirJugada(estado) {
     // P5/P6 y P7/P8 - por encima del contrario, por debajo del compañero
     if (salidorContrario && refSalida !== null && (m.genera > refSalida || m.castiga > refSalida))
       suma(P.encimaSalidaContrario, "va por encima del " + refSalida + " con el que salio el contrario", "P5/P6");
-    if (salidorCompanero && refSalida !== null && (m.genera < refSalida || m.castiga < refSalida))
+    /* Lo que cuenta es a donde va la mano: castigar un uno poniendo un cinco,
+       con salida al dos del compañero, no es ir por debajo sino subirla (Andy,
+       lamina 24 de Practica). */
+    const sube = salidorCompanero && refSalida !== null && m.genera > refSalida;
+    if (sube && !tengoFuerza(m.genera))
+      razones.push({ peso: 0, aviso: true, principio: "P7/P8", texto: "sube la mano: abre " + NOMBRE_PALO[m.genera] +
+        ", por encima del " + refSalida + " con el que salio tu compañero" + (puedo(m.genera) ? "" : ", y te quedas sin mas") });
+    if (salidorCompanero && refSalida !== null && !sube && (m.genera < refSalida || m.castiga < refSalida))
       suma(P.debajoSalidaCompanero, "va por debajo del " + refSalida + " con el que salio tu compañero", "P7/P8");
 
     // Lecturas de pensada (informacion legitima: la marca esta en la mesa)
@@ -1073,6 +1212,12 @@ function sugerirJugada(estado) {
       suma(escala(P.lecturaCompanero, pTiene), "tu compañero marco " + NOMBRE_PALO[m.genera] + ": ahi tiene juego" + (pTiene < 1 ? " (probable)" : ""), "pensada");
     else if (pNoTiene)
       suma(escala(P.lecturaCompaneroNo, pNoTiene), "tu compañero marco que no le quedan " + NOMBRE_PALO[m.genera] + (pNoTiene < 1 ? " (probable)" : ""), "pensada");
+    // su cuadre informativo; SPP deja la duda entre su palo y el del salidor
+    if (suCuadre && m.genera === suCuadre.palo) {
+      if (suCuadre.alSalidor) suma(escala(P.lecturaCompanero, secuencia[3].pensada === "SPP" ? 0.5 : 1),
+        "tu compañero cuadro al salidor: le interesan los " + suCuadre.palo, "cuadre");
+      else suma(escala(P.lecturaCompaneroNo, 0.5), "tu compañero no cuadro al salidor: no le interesan los " + suCuadre.palo, "cuadre");
+    }
     // Dejar correr tambien aqui: si la ficha con la que castigaria es mi llave,
     // no la gasto. Con mas motivo si el contrario marco fuerza en ese numero:
     // la va a volver a mandar y me quedo sin con que responder.
@@ -1096,6 +1241,10 @@ function sugerirJugada(estado) {
         suma(P.iniciativaPropia, "tu compañero salio con juego malo: lleva tu la mano por " + NOMBRE_PALO[m.genera], "P4");
     }
 
+    const quedan = resto.filter(t => t[0] === m.genera || t[1] === m.genera).length;
+    if (quedan) suma(P.acompanada * Math.min(3, quedan), "te queda" + (quedan > 1 ? "n " + quedan + " fichas" : " 1 ficha") +
+      " mas de " + NOMBRE_PALO[m.genera], "acompañada");
+
     // irse de la falla / seguro
     const rI = puedo(m.nuevas[0]), rD = puedo(m.nuevas[1]);
     if (rI && rD) suma(P.seguroAmbasPuntas, "te deja respuesta por las dos puntas", "seguro");
@@ -1103,7 +1252,12 @@ function sugerirJugada(estado) {
     else suma(P.sinRespuesta, "te quedas sin respuesta por ninguna punta", "falla");
 
     // C - guardar la llave: mi unica ficha de un numero abierto, teniendo otra jugada
-    if (llave && legales.length > 1)
+    // Salvo que con ella muestres tu palo fuerte y te quede respuesta por las
+    // dos puntas: ahi informa mas de lo que cuesta (Andy, lamina 24).
+    if (llave && legales.length > 1 && rI && rD && tengoFuerza(m.genera))
+      razones.push({ peso: 0, principio: "llave", texto: "gasta tu unica ficha de ese numero, pero muestra tu fuerza en " +
+        NOMBRE_PALO[m.genera] + " y te queda respuesta por las dos puntas" });
+    else if (llave && legales.length > 1)
       suma(P.gastarLlave, "gasta tu llave del " + NOMBRE_PALO[ends.find(n => (m.t[0] === n || m.t[1] === n) && misDelPalo(n) === 1)] +
         ", la unica que te queda de ese numero", "llave");
 
@@ -1182,7 +1336,7 @@ function sugerirJugada(estado) {
     creencias: creenciasContrarios,
     porQueNo: porQueNo,
     alternativas: evaluadas.slice(1).map(m => ({ ficha: m.ficha, punta: m.punta,
-      puntos: m.puntos, razones: m.razones.slice(0, 2) })),
+      puntos: m.puntos, razones: m.razones.filter((r, i) => i < 2 || r.aviso) })),
     contrasteIA: contrasteIA,
   };
 }
@@ -1190,7 +1344,7 @@ function sugerirJugada(estado) {
 // Para poder probarlo con node fuera del navegador.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { analizarMano, asesorSalida, sugerirJugada, reconstruirMesa,
-                     pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
+                     cabezaDe, jugadaDeCabeza, cuadreInformativo, textoCuadre, pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
                      pesoModernoEn, PESOS_COMBINADO, pensadaSugerida, avanceYDominio,
                      creenciaSistemas, PRIOR_SISTEMA, FUERZA_EVIDENCIA, sistemaPorDoctrina,
                      convenioSalida, CONVENIO_DEFECTO, SISTEMAS, SALIDAS, ficha,

@@ -68,6 +68,7 @@ const Intentos = (function () {
         nums.map(n => "principio " + n + ", «" + PRINCIPIOS[n] + "»").join("; ") };
     if (p === "pensada")
       return { origen: "taller", texto: "Taller, Teoría, lámina 11: «Sistemas de información»" };
+    if (p === "cuadre") return { origen: "taller", texto: "Taller, Práctica, lámina 27: «cuadrando al salidor (indicando que le gustan los 5)», y criterio de Andy" };
     // "falla" lo usa el sugeridor para dos cosas; solo una es la del Taller
     if (p === "falla" && /^se va de la falla/.test(razon.texto || ""))
       return { origen: "taller", texto: "Taller, Teoría, lámina 12: «Irse de la falla»" };
@@ -162,7 +163,7 @@ const Intentos = (function () {
     const pos = E.posicionEjercicio(ej);
     const j = d.clave ? jugadasPosibles(pos.manos[ej.jugador], pos.ends).find(x => x.clave === d.clave) : null;
     if (d.clave && !j) return null;                       // no es una jugada posible
-    return {
+    const i = {
       version: VERSION,
       id: d.id,
       ejercicio_id: ej.id,
@@ -181,6 +182,8 @@ const Intentos = (function () {
       segundos: d.segundos === undefined ? null : d.segundos,
       etiquetas: etiquetasDe(ej),
     };
+    if (i.pensada === "CPP" && d.larga) i.larga = true;
+    return i;
   }
 
   /* ---------- como lo resolvieron otros ----------
