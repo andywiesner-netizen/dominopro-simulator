@@ -97,7 +97,10 @@ El **cuadre informativo** se reconoce solo. Es el ejemplo de Andy: sale 3-3, el
 segundo juega 3-5, el tercero 5-2 y el cuarto tiene el 2-3. Si cuadra al salidor
 (a 3) le interesan los 5 de su compañero (CPP), o puede que los 5 y también los 3
 (SPP); si cuadra a 2, no le interesan los 5. Lo explican «Análisis» y la jugada
-en el historial. Solo informa: todavía no cambia lo que juega la app.
+en el historial. La app también juega con este criterio (Taller, Práctica,
+láminas 22, 27 y 28): prefiere cuadrar a 3 si le quedan dos o más 5 o si su
+compañero los jugó SPP, y a 2 si no. Pesa junto a los demás, no obliga. Y
+escucha el cuadre de su compañero.
 
 La app calcula sola la posición (1 a 4), la piedra que juega, la salida y el
 tipo de mano (Taller, Teoría, láminas 3, 4 y 12). Todo se puede filtrar, también

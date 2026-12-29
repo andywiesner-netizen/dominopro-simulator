@@ -75,6 +75,44 @@ console.log("Cuadre informativo, con el ejemplo de Andy: 3-3, 3-5, 5-2 y el 2-3 
   const l = A.lecturas(e, A.saber(e)).find(x => x.ficha === "2-3");
   eq("y el compañero lo lee", [l.cuadre.palo, l.cuadre.alSalidor], [5, true]);
 }
+console.log("La app juega con el cuadre informativo");
+{
+  const K = require("../conocimiento.js");
+  const hist = pen => [j(1, "3-3", null, "SPP"), j(2, "3-5", "D", pen), j(3, "2-5", "D", "CPP")];
+  const mira = (mano, pen) => {
+    const e = mesa(mano, hist(pen), 1, comb), s = K.sugerirJugada(e), P0 = K.PESOS_SUGERENCIA, r = {};
+    const todas = [Object.assign({ razones: s.razones.concat(s.contras) }, s.recomendada)].concat(s.alternativas).filter(x => x.ficha === "2-3");
+    todas.forEach(x => { r[e.ends[x.punta === "I" ? 1 : 0]] = x.puntos; });
+    const a = P0.cuadreInformativo, b = P0.cuadreEnganoso; P0.cuadreInformativo = P0.cuadreEnganoso = 0;
+    const z = K.sugerirJugada(e), sin = {};
+    [z.recomendada].concat(z.alternativas).filter(x => x.ficha === "2-3").forEach(x => { sin[e.ends[x.punta === "I" ? 1 : 0]] = x.puntos; });
+    P0.cuadreInformativo = a; P0.cuadreEnganoso = b;
+    return [Math.sign(r[3] - sin[3]), Math.sign(r[2] - sin[2])];
+  };
+  eq("con dos cincos, empuja a cuadrar a 3", mira(["2-3", "0-5", "1-5", "0-1", "4-6", "0-4", "1-1"], "CPP"), [1, -1]);
+  eq("sin cincos, a 2", mira(["2-3", "0-6", "1-2", "0-1", "4-6", "0-4", "1-1"], "CPP"), [-1, 1]);
+  eq("sin cincos, pero el compañero los jugó SPP: a 3", mira(["2-3", "0-6", "1-2", "0-1", "4-6", "0-4", "1-1"], "SPP"), [1, -1]);
+  const cuadra = (mano, dada, tapa, pen) => {
+    const e = mesa(mano, [j(1, "3-3", null, "CPP"), j(2, dada, "D", pen), j(3, tapa, "D", "CPP")], 1, comb), r = K.sugerirJugada(e);
+    return [r.recomendada].concat(r.alternativas).filter(x => x.ficha === "2-3").sort((a, b) => b.puntos - a.puntos).map(x => e.ends[x.punta === "I" ? 1 : 0])[0];
+  };
+  // solo las fichas de D que dan las laminas
+  eq("lámina 22 (3-6 SPP y 6-2): D cuadra a 3", cuadra(["2-3", "4-5", "0-4"], "3-6", "2-6", "SPP"), 3);
+  eq("láminas 27 y 28 (3-5 SPP y 5-2): D cuadra a 3 con un solo cinco", cuadra(["2-3", "6-6", "5-6"], "3-5", "2-5", "SPP"), 3);
+  eq("si el compañero no marcó, el criterio calla", mira(["2-3", "0-6", "1-2", "0-1", "4-6", "0-4", "1-1"], null), [0, 0]);
+  // el compañero escucha: tras el cuadre a 3 o a 2, abrir el 5 vale distinto
+  const oye = (punta, pen) => {
+    const e = mesa(["3-5", "2-2", "4-5", "1-2", "1-3", "4-6", "0-0"], [j(3, "3-3", null, "SPP"), j(0, "3-5", "D", "CPP"), j(1, "2-5", "D", "CPP"), j(2, "2-3", punta, pen), j(3, punta === "D" ? "3-4" : "2-4", "D", "CPP")], 3, comb);
+    // lo que pesa: los puntos del 4-5 con las lecturas del compañero y sin ellas
+    const P0 = K.PESOS_SUGERENCIA, vale = () => { const s = K.sugerirJugada(e); return [s.recomendada].concat(s.alternativas).find(y => y.ficha === "4-5" && y.punta === "D").puntos; };
+    const con = vale(), a = P0.lecturaCompanero, b = P0.lecturaCompaneroNo;
+    P0.lecturaCompanero = P0.lecturaCompaneroNo = 0;
+    const sin = vale(); P0.lecturaCompanero = a; P0.lecturaCompaneroNo = b;
+    return +(con - sin).toFixed(2);
+  };
+  const oido = [oye("D", "CPP"), oye("D", "SPP"), oye("I", "CPP")];
+  eq("y su compañero lo escucha: CPP más que SPP, y a 2 en contra", oido, [6, 3, -3]);
+}
 console.log("Una lectura que no cabe en lo que se sabe");
 {
   // tengo cinco seises: mi compañero no puede tener fuerza ahi

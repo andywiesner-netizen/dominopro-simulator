@@ -749,6 +749,8 @@ const PESOS_SUGERENCIA = {
   generarFallaContrario:  11,   // P10 genera un palo donde un contrario pasó
   generarPaloContrario:   -8,   // P10 genera un palo que abrió un contrario
   cuadrarBien:             7,   // P10 cuadra a un número que dominas o que fallan
+  cuadreInformativo:       6,   // cuadra a donde dice la verdad a tu compañero (Andy)
+  cuadreEnganoso:        -12,   // ...o a donde le dice lo contrario
   quedaRespuesta:          6,   // te queda al menos una punta contestable
   sinRespuesta:          -14,   // te quedas sin salida por las dos puntas
   encimaSalidaContrario:   5,   // P5/P6 por encima de la salida del contrario
@@ -1078,6 +1080,17 @@ function sugerirJugada(estado) {
   // deja el numero libre para que me cuadren a el.
   const esLlave = t => ends.some(n => (t[0] === n || t[1] === n) && misDelPalo(n) === 1);
 
+  /* Cuadre informativo (Andy): a quien cuadro le dice a mi compañero si me
+     interesan los de su palo. Me interesan si me quedan dos o mas, o si el lo
+     jugo SPP: entonces cuadro al salidor para que lo repita mas facil
+     (Practica, laminas 22, 27 y 28). Si jugo sin marca no se sabe, y con menos
+     de dos mias el criterio calla. */
+  const cuadreDe = m => m.nuevas[0] !== m.nuevas[1] ? null
+    : cuadreInformativo(secuencia, yo, m.ficha, m.genera);
+  // y lo que me dijo el mio, si fue el quien cuadro
+  const suCuadre = secuencia.length > 3 && secuencia[3].jugador === companero
+    ? cuadreInformativo(secuencia.slice(0, 3), companero, secuencia[3].ficha, secuencia[3].genera[0]) : null;
+
   const legales = [];
   mano.forEach(t => {
     [0, 1].forEach(i => {
@@ -1162,6 +1175,18 @@ function sugerirJugada(estado) {
         aprieta = true;
       }
     }
+    const cua = cuadreDe(m);
+    if (cua) {
+      const losMios = misDelPalo(cua.palo), interesan = losMios >= 2 || cua.companeroSPP, los = "los " + cua.palo + " de tu compañero";
+      const seSabe = interesan || !!secuencia[1].pensada;
+      if (!seSabe) razones.push({ peso: 0, principio: "cuadre", texto: "es un cuadre informativo, pero tu compañero jugo el " + cua.palo + " sin marca" });
+      else if (cua.alSalidor === interesan)
+        suma(P.cuadreInformativo, !interesan ? "cuadra a " + cua.a + " y no al salidor: le dices que no te interesan " + los
+          : "cuadra al salidor: le dices que te interesan " + los +
+            (cua.companeroSPP ? ", y como los jugo SPP le es mas facil repetirlos" : ""), "cuadre");
+      else suma(P.cuadreEnganoso, interesan ? "cuadra a " + cua.a + " y no al salidor: tu compañero entendera que no te interesan los " + cua.palo
+        : "cuadra al salidor: tu compañero entendera que te interesan los " + cua.palo + ", y no es asi", "cuadre");
+    }
     // el contrario salio declarando buen juego: hay que complicarselo
     if (aprieta && contrarioBuenJuego)
       suma(P.dificultarBuenJuego, "el contrario salio declarando buen juego: conviene apretarle", "P10");
@@ -1186,6 +1211,12 @@ function sugerirJugada(estado) {
       suma(escala(P.lecturaCompanero, pTiene), "tu compañero marco " + NOMBRE_PALO[m.genera] + ": ahi tiene juego" + (pTiene < 1 ? " (probable)" : ""), "pensada");
     else if (pNoTiene)
       suma(escala(P.lecturaCompaneroNo, pNoTiene), "tu compañero marco que no le quedan " + NOMBRE_PALO[m.genera] + (pNoTiene < 1 ? " (probable)" : ""), "pensada");
+    // su cuadre informativo; SPP deja la duda entre su palo y el del salidor
+    if (suCuadre && m.genera === suCuadre.palo) {
+      if (suCuadre.alSalidor) suma(escala(P.lecturaCompanero, secuencia[3].pensada === "SPP" ? 0.5 : 1),
+        "tu compañero cuadro al salidor: le interesan los " + suCuadre.palo, "cuadre");
+      else suma(escala(P.lecturaCompaneroNo, 0.5), "tu compañero no cuadro al salidor: no le interesan los " + suCuadre.palo, "cuadre");
+    }
     // Dejar correr tambien aqui: si la ficha con la que castigaria es mi llave,
     // no la gasto. Con mas motivo si el contrario marco fuerza en ese numero:
     // la va a volver a mandar y me quedo sin con que responder.

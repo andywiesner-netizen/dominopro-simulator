@@ -68,6 +68,7 @@ const Intentos = (function () {
         nums.map(n => "principio " + n + ", «" + PRINCIPIOS[n] + "»").join("; ") };
     if (p === "pensada")
       return { origen: "taller", texto: "Taller, Teoría, lámina 11: «Sistemas de información»" };
+    if (p === "cuadre") return { origen: "taller", texto: "Taller, Práctica, lámina 27: «cuadrando al salidor (indicando que le gustan los 5)», y criterio de Andy" };
     // "falla" lo usa el sugeridor para dos cosas; solo una es la del Taller
     if (p === "falla" && /^se va de la falla/.test(razon.texto || ""))
       return { origen: "taller", texto: "Taller, Teoría, lámina 12: «Irse de la falla»" };
