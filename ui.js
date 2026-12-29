@@ -1552,12 +1552,14 @@ function manoHTML(fichas){
 
 /* Los marcados sirven para imprimir una hoja con ellos. */
 const ejMarcados=new Set();
+/* quien lo creo; vacio si no consta */
+const loPuso=ej=>{const a=quienLoPuso(ej);return a?"Lo puso "+htmlSeguro(a):"";};
 function htmlEjercicios(filtros){
   const todos=conApp(todosEjercicios()),lista=filtrar(todos,filtros);
   return `<p class="muted">Los del Taller vienen con la app. Para hacer uno tuyo, pon la mesa como quieras, también antes de la primera ficha, y entra en «Guardar».</p>`+barraFiltros(todos,filtros)+(lista.filter(e=>!e.taller).reverse().concat(lista.filter(e=>e.taller)).map(ej=>{
       const r=resumenClasificacion(ej.clasificacion);
       return `<div class="item"><input type="checkbox" data-ejsel value="${ej.id}"${ejMarcados.has(ej.id)?" checked":""} aria-label="Marcar para imprimir">
-        <div>${htmlSeguro(ej.titulo||"(sin título)")}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
+        <div>${htmlSeguro(ej.titulo||"(sin título)")}${loPuso(ej)?`<small>${loPuso(ej)}</small>`:""}<small>${[r.ejes,r.temas].filter(Boolean).join(" · ")||"sin clasificar"}</small></div>
         <button class="btn gold" data-ejres="${ej.id}">Resolver</button><button class="btn" data-ejver="${ej.id}">Solución</button>
         <button class="btn" data-ejclas="${ej.id}">Clasificar</button>${ej.taller?"":`<button class="btn" data-ejdel="${ej.id}">Borrar</button>`}</div>`;
     }).join("")||`<p>No hay ejercicios con esos filtros.</p>`)+
@@ -1605,7 +1607,7 @@ function verEjercicio(id, filtros){
   const ej=todosEjercicios().find(e=>e.id===id);
   if(!ej)return;
   const pos=posicionEjercicio(ej), mano=manoDeEjercicio(ej);
-  dpanel(ej.titulo||"Ejercicio",`
+  dpanel(ej.titulo||"Ejercicio",`${loPuso(ej)?`<p class="muted">${loPuso(ej)}</p>`:""}
     <div class="probpanel">${diagramaMesa(pos)}</div>
     <div class="muted" style="margin-top:6px">Mano de ${quienResuelve(ej)}:</div>
     ${manoHTML(mano)}
@@ -1689,7 +1691,7 @@ function compararEjercicio(ej,intento,ia){
   }
   const otros=Intentos.repartoDeOtros(leerIntentos(),ej.id,intento.autor_id);
   const pc=n=>Math.round(100*n/otros.total)+"%";
-  dpanel(ej.titulo||"Ejercicio",`${cabeceraEjercicio(pos,"SENO".indexOf(ej.jugador),ej)}
+  dpanel(ej.titulo||"Ejercicio",`${loPuso(ej)?`<p class="muted">${loPuso(ej)}</p>`:""}${cabeceraEjercicio(pos,"SENO".indexOf(ej.jugador),ej)}
     <div class="probpanel" style="margin-top:8px">
       <div class="muted">Tu respuesta</div>
       <div style="font-weight:800">${mia?`${intento.ficha} ${intento.lado?NOMBRE_LADO[intento.lado]:"de salida"}${intento.pensada?", "+marcaDe(intento):""}`:"No sé, muéstrame"}</div>
