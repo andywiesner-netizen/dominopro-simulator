@@ -26,8 +26,23 @@ const _cl = {
   paraGuardar: o => (_clas ? _clas.paraGuardar(o)         : paraGuardar(o)),
   errores:     o => (_clas ? _clas.erroresClas(o)         : erroresClas(o)),
   momento:  (n, f) => (_clas ? _clas.momentoSugerido(n, f) : momentoSugerido(n, f)),
+  cuadre:   (c, p) => (_clas ? _clas.clasDeCuadre(c, p)   : clasDeCuadre(c, p)),
   aTexto:      o => (_clas ? _clas.clasATexto(o)          : clasATexto(o)),
 };
+
+const _cuadreInf = _ejNode ? require("./conocimiento.js").cuadreInformativo : cuadreInformativo;
+
+/* Lo que se deduce de una jugada para clasificarla. Es una sugerencia. */
+function clasSugerida(partida, n) {
+  const j = partida.jugadas[n - 1], pos = _posicionEn(partida, n - 1), yo = ASI_EJ.indexOf(j.jugador);
+  let c = null;
+  if (!j.pase && pos.ends) {
+    const v = pos.ends[j.lado === "I" ? 0 : 1], t = j.ficha.split("-").map(Number);
+    c = _cuadreInf(pos.secuencia, yo, j.ficha, t[0] === v ? t[1] : t[0]);
+  }
+  return _cl.paraGuardar(Object.assign({ momento: _cl.momento(n, (pos.manos[j.jugador] || []).length || null),
+    sistema: (pos.sistemas[yo] || {}).sistema || null }, _cl.cuadre(c, j.pensada)));
+}
 
 const VERSION_EJ = 1;
 const ASI_EJ = ["S", "E", "N", "O"];
@@ -50,9 +65,7 @@ function desdeJugada(partida, n, opciones) {
   const pos = _posicionEn(partida, n - 1);
   const mano = (pos.manos[j.jugador] || []).slice();
 
-  const clas = _cl.paraGuardar(Object.assign({
-    momento: _cl.momento(n, mano.length),
-    sistema: (pos.sistemas[ASI_EJ.indexOf(j.jugador)] || {}).sistema || null,
+  const clas = _cl.paraGuardar(Object.assign(clasSugerida(partida, n), {
     origen: o.origen || "propia",
   }, o.clasificacion || {}));
 
@@ -143,6 +156,6 @@ function aTextoEjercicio(ej) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { VERSION_EJ, desdeJugada, posicionEjercicio, manoDeEjercicio, enunciadoEjercicio,
+  module.exports = { VERSION_EJ, clasSugerida, desdeJugada, posicionEjercicio, manoDeEjercicio, enunciadoEjercicio,
                      solucionTextoEjercicio, validarEjercicio, aTextoEjercicio, NOMBRE_ASIENTO };
 }

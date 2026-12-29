@@ -55,6 +55,26 @@ console.log("Caso 3 de Andy: 3-3 SPP a mi derecha, mi compañero 3-6 SPP, y teng
   const a = media(A.repartos(e, s, 600, azar(5))), b = media(A.repartos(ciego, A.saber(ciego), 600, azar(5)));
   t("la IA le da mas seises que sin la pensada", a > b + .5, a.toFixed(2) + " frente a " + b.toFixed(2));
 }
+console.log("Cuadre informativo, con el ejemplo de Andy: 3-3, 3-5, 5-2 y el 2-3 en la mano del cuarto");
+{
+  const K = require("../conocimiento.js"), E = require("../ejercicios.js");
+  const antes = (p, q) => [j(1, "3-3", null, "SPP"), j(2, q || "3-5", "D", p), j(3, "2-5", "D", "CPP")];
+  const c = (a, p) => K.cuadreInformativo(antes(p), 0, "2-3", a), dice = (a, pen, p) => K.textoCuadre(c(a, p), pen);
+  eq("habla del 5, el palo del compañero", [c(3).palo, c(3).alSalidor, c(2).alSalidor], [5, true, false]);
+  t("al salidor CPP: le interesan los 5", /: le interesan los 5/.test(dice(3, "CPP")) && !/también/.test(dice(3, "CPP")));
+  t("al salidor SPP: puede que los 5, pero también los 3", /puede que le interesen los 5.*también los 3/.test(dice(3, "SPP")));
+  t("a 2: no le interesan los 5", /no le interesan los 5/.test(dice(2, "CPP")));
+  t("si el compañero jugó el 5 SPP, es para que los repita", /repetirlos/.test(dice(3, "CPP", "SPP")) && !/repetirlos/.test(dice(3, "CPP", "CPP")));
+  t("otra ficha, otro puesto o un pase no lo son", !K.cuadreInformativo(antes(), 0, "3-4", 4) && !K.cuadreInformativo(antes(), 1, "2-3", 3) && !K.cuadreInformativo(antes().slice(0, 2), 0, "2-3", 3));
+  const mano = ["2-3", "0-5", "1-5", "0-1", "4-6", "0-4", "1-1"], h = pen => antes("SPP").concat([j(0, "2-3", "D", pen)]);
+  const parte = pen => P.desdeEstado({ hand: new Set(mano.slice(1)), hist: h(pen) }, { salidor: 1, sistemas: comb, modo: "vivo", id: "x" });
+  eq("al guardarla de ejercicio ya va etiquetada", [E.desdeJugada(parte("CPP"), 4, {}).clasificacion.temas, E.desdeJugada(parte("CPP"), 4, {}).clasificacion.informa, E.desdeJugada(parte("SPP"), 4, {}).clasificacion.informa],
+    [["tema-cuadre-informativo"], ["gusta-5"], ["gusta-5", "gusta-3"]]);
+  // visto por el compañero: la lectura lo trae
+  const e = mesa(["3-5", "5-5", "0-5", "1-2", "1-4", "4-6", "0-0"], [j(3, "3-3", null, "SPP"), j(0, "3-5", "D", "SPP"), j(1, "2-5", "D", "CPP"), j(2, "2-3", "D", "CPP")], 3, comb);
+  const l = A.lecturas(e, A.saber(e)).find(x => x.ficha === "2-3");
+  eq("y el compañero lo lee", [l.cuadre.palo, l.cuadre.alSalidor], [5, true]);
+}
 console.log("Una lectura que no cabe en lo que se sabe");
 {
   // tengo cinco seises: mi compañero no puede tener fuerza ahi

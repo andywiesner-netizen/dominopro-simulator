@@ -72,7 +72,7 @@ function htmlLectura(l){
   return `<div class="item"><div>${cab}${l.opciones.map(o=>{
     const q=cuantasQuedan(o),como=o.sistema?`Si habla en ${NOMBRE_SIS[o.sistema]}${o.peso<1?` (${pct(o.peso)})`:""}: `:"";
     return `<small${o.cuadra?"":' class="tachada"'}>${como}${o.dice}${q?`; ahora ${q}`:""}.${o.cuadra?"":" No cuadra con lo que se sabe seguro."}</small>`;
-  }).join("")}${l.cabeza?htmlCabeza(l.cabeza):""}</div></div>`;
+  }).join("")}${l.cabeza?htmlCabeza(l.cabeza):""}${l.cuadre?`<small><b>Cuadre informativo:</b> ${textoCuadre(l.cuadre,l.pensada)}.</small>`:""}</div></div>`;
 }
 function htmlCabeza(c){
   if(c.tipo==="larga")return `<small>${c.p===1?`Estaba encabezado por el ${c.v}, con ${c.ficha},`:`Si estaba encabezado por el ${c.v}, con ${c.ficha} (${pct(c.p)}),`} pensó largo y jugó por el otro lado: no le interesa jugar la cabeza por alguna razón, quizá por no dar la piedra del oponente.</small>`;
@@ -90,6 +90,14 @@ function htmlEncabezado(c,e){
     :c.dobleMio?(c.mio?`También ${e.yo?"tiene":"tienes"} el ${c.doble}.`:`${e.yo?"Tiene":"Tienes"} el ${c.doble}: te lo pueden ahorcar.`)
     :`El ${c.doble} está fuera y se puede ahorcar. Lo tiene ${c.dobleEn.length>1?"uno de estos: ":""}${listaP(c.dobleEn)}.`;
   return `<div class="item">${tileK(c.ficha,"sm")}<div>${quien}<small>${doble}</small></div></div>`;
+}
+/* puedes cuadrar a dos numeros: lo que oye tu compañero con cada uno */
+function htmlCuadre(e,s,legales){
+  if(!e.ends)return "";
+  const v=e.ends.map(a=>legales.map(x=>cuadreInformativo(e.secuencia,e.yo,x.ficha,a)).find(Boolean)).filter(Boolean);
+  if(v.length<2)return "";
+  const f=[v[0].salida,v[0].otro].sort().join("-"),linea=(c,p)=>`<p><b>${f}${p?" "+p:""}</b>: ${textoCuadre(c,p)}.</p>`;
+  return `<h3>Cuadre informativo</h3>`+v.sort((a,b)=>b.alSalidor-a.alSalidor).map(c=>c.alSalidor?linea(c,"CPP")+linea(c,"SPP"):linea(c,"")).join("");
 }
 /* antes de jugar: lo que oiria tu compañero segun la pensada */
 function htmlDirias(e,s,legales){
@@ -116,7 +124,7 @@ function htmlJugar(e,s){
   if(v.pos.fin)return "<p>La mano ya terminó.</p>";
   if(v.pos.current!==e.yo)return `<p>Le toca a <b>${ROLE[v.pos.current]}</b>. ${e.ends?`Pasa ${pct(Analisis.probPasa(s,v.pos.current,e.ends))} de las veces, por lo que se sabe.`:""}</p>`;
   if(!v.legales.length)return `<p>No hay ficha para el ${lista([...new Set(e.ends)])}: toca pasar.</p>`;
-  return `<p id="anCuenta">Probando repartos posibles…</p><div id="anLista"></div>${htmlDirias(e,s,v.legales)}`;
+  return `<p id="anCuenta">Probando repartos posibles…</p><div id="anLista"></div>${htmlDirias(e,s,v.legales)}${htmlCuadre(e,s,v.legales)}`;
 }
 /* Cada jugada se prueba en los MISMOS repartos imaginados, para compararlas
    de igual a igual. Va por tandas para no parar la pantalla. */

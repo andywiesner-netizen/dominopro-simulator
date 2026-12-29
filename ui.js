@@ -490,6 +490,12 @@ const TXT_SALIDA={fuerza:"fuerza",calidad:"calidad","fuerza-o-calidad":"fuerza o
 /* De que habla la marca de una jugada, segun el sistema de quien la hizo. */
 function queInforma(partida,n){
   const j=partida.jugadas[n-1],pos=posicionEn(partida,n-1);
+  if(!j||j.pase||!pos.ends)return queInformaPensada(partida,n);
+  const c=pos.ends[j.lado==="I"?0:1],t=kt(j.ficha),q=cuadreInformativo(pos.secuencia,SEAT_DE(j.jugador),j.ficha,t[0]===c?t[1]:t[0]);
+  return (q?`<b>Cuadre informativo:</b> ${textoCuadre(q,j.pensada)}. `:"")+queInformaPensada(partida,n);
+}
+function queInformaPensada(partida,n){
+  const j=partida.jugadas[n-1],pos=posicionEn(partida,n-1);
   if(!j||!j.pensada)return "";
   if(!pos.ends)return {fuerza:"Por fuerza: habla del acompañamiento de la salida.",calidad:"Por calidad: dice si la mano es buena.",
     "fuerza-o-calidad":"Fuerza o calidad: puede hablar de una cosa o de la otra."}[pos.convenio]||"";
@@ -1077,10 +1083,7 @@ function panelJugada(n){
   /* Lo deducible se SUGIERE, no se impone: si la jugada aun no esta
      clasificada se parte del momento por el numero de jugada y del sistema
      del propio jugador, y se puede cambiar todo. */
-  const clasJugada=j.clasificacion||(()=>{
-    let mano=null; try{ mano=(posicionEn(p,n-1).manos[j.jugador]||[]).length; }catch(e){}
-    return paraGuardar({momento:momentoSugerido(n,mano),sistema:cfgJ.sistema});
-  })();
+  const clasJugada=j.clasificacion||clasSugerida(p,n);
   const esComb=cfgJ.sistema==="combinado"&&!j.pase;
   const sisJ=esComb?(j.sistema||null):null;
   const botSis=(v,txt)=>`<button class="btn ${sisJ===v?"gold":"ghost"}" data-sis="${v}">${txt}</button>`;

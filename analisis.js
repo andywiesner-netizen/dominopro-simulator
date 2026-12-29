@@ -15,7 +15,7 @@
 const Analisis = (function () {
   const nodo = typeof module !== "undefined" && module.exports;
   const C = nodo ? require("./conocimiento.js")
-    : { analizarMano, cabezaDe, jugadaDeCabeza, pensadaPara, leerPensadas, creenciaSistemas, configJugador, convenioSalida, pesoModernoEn, avanceYDominio };
+    : { analizarMano, cabezaDe, jugadaDeCabeza, cuadreInformativo, pensadaPara, leerPensadas, creenciaSistemas, configJugador, convenioSalida, pesoModernoEn, avanceYDominio };
   const num = k => k.split("-").map(Number);
   const lleva = (k, v) => { const t = num(k); return t[0] === v || t[1] === v; };
   const TODAS = [];
@@ -191,6 +191,8 @@ const Analisis = (function () {
       if (x.larga) r.larga = true;
       const cab = lecturaCabeza(estado, s, x, i);
       if (cab) r.cabeza = cab;
+      const cua = C.cuadreInformativo(estado.secuencia.slice(0, i), n.jugador, n.ficha, x.genera[0]);
+      if (cua) r.cuadre = cua;
       const doble = t[0] === t[1], antes = estado.secuencia.slice(0, i).map(y => y.ficha);
       const suyas = v => estado.secuencia.slice(i + 1).filter(y => y.jugador === n.jugador && lleva(y.ficha, v));
       const ops = n.cabeza ? (n.numero === null ? [] : [{ sistema: "moderno", numero: n.numero, peso: 1, dice: n.dice }]) : n.opciones || [{ sistema: doble ? null : n.sistema, numero: n.numero, peso: 1, dice: n.dice }];

@@ -866,6 +866,31 @@ function _cabezaEnSecuencia(antes, s) {
     : jugadaDeCabeza(antes, s.ficha, s.castiga, s.ends[s.punta === "I" ? 1 : 0], s.larga);
 }
 
+/* ---------- cuadre informativo (Andy, 29 de diciembre de 2026) ----------
+   Su ejemplo: sale 3-3, el segundo juega 3-5, el tercero 5-2, y el cuarto, que
+   tiene el 2-3, puede cuadrar a 3 o a 2. A quien cuadra dice si le interesan los
+   5, el palo que dio su compañero y que taparon. Solo se reconoce ese caso: el
+   cuarto, en la primera vuelta, sin pases y con salida de doble.
+     antes = las tres jugadas de la mesa; genera = el numero al que cuadra. */
+function cuadreInformativo(antes, jugador, f, genera) {
+  const a = antes || [], t = ficha(f);
+  if (!t || a.length !== 3 || a.some((x, i) => x.jugador !== (jugador + 1 + i) % 4)) return null;
+  const [s, c, r] = a.map(x => ficha(x.ficha)), v = s[0];
+  if (s[1] !== v || !tienePalo(c, v)) return null;
+  const palo = c[0] === v ? c[1] : c[0];
+  if (!tienePalo(r, palo)) return null;
+  const otro = r[0] === palo ? r[1] : r[0];
+  if (otro === palo || !tienePalo(t, v) || !tienePalo(t, otro) || (genera !== v && genera !== otro)) return null;
+  return { palo: palo, salida: v, otro: otro, a: genera, alSalidor: genera === v, companeroSPP: a[1].pensada === "SPP" };
+}
+function textoCuadre(c, pensada) {
+  if (!c.alSalidor) return "cuadra a " + c.a + " y no al salidor: no le interesan los " + c.palo + " de su compañero";
+  return "cuadra al salidor, a " + c.a + ": " + (pensada === "SPP"
+    ? "puede que le interesen los " + c.palo + " de su compañero, pero también los " + c.a
+    : "le interesan los " + c.palo + " de su compañero") +
+    (c.companeroSPP ? ". Como su compañero jugó el " + c.palo + " SPP, le interesan, y así le es más fácil repetirlos" : "");
+}
+
 /* ---------- la pensada que acompana a la jugada ----------
    En esta escuela la ficha y la pensada son UNA sola decision: no basta con
    decir que ficha, hay que decir si se juega CPP o SPP y, en combinado, con
@@ -1287,7 +1312,7 @@ function sugerirJugada(estado) {
 // Para poder probarlo con node fuera del navegador.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { analizarMano, asesorSalida, sugerirJugada, reconstruirMesa,
-                     cabezaDe, jugadaDeCabeza, pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
+                     cabezaDe, jugadaDeCabeza, cuadreInformativo, textoCuadre, pensadaPara, leerPensadas, configJugador, sistemaEnJuego,
                      pesoModernoEn, PESOS_COMBINADO, pensadaSugerida, avanceYDominio,
                      creenciaSistemas, PRIOR_SISTEMA, FUERZA_EVIDENCIA, sistemaPorDoctrina,
                      convenioSalida, CONVENIO_DEFECTO, SISTEMAS, SALIDAS, ficha,

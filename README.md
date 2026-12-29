@@ -93,6 +93,12 @@ compañero («Me gustan los 3», «No tengo más 2») y **por qué no las otras*
 fichas. Sirve para tus ejercicios y para los del Taller; lo anotado sobre estos
 se guarda aparte (`taller_notas_v1`) y va en la copia de seguridad.
 
+El **cuadre informativo** se reconoce solo. Es el ejemplo de Andy: sale 3-3, el
+segundo juega 3-5, el tercero 5-2 y el cuarto tiene el 2-3. Si cuadra al salidor
+(a 3) le interesan los 5 de su compañero (CPP), o puede que los 5 y también los 3
+(SPP); si cuadra a 2, no le interesan los 5. Lo explican «Análisis» y la jugada
+en el historial. Solo informa: todavía no cambia lo que juega la app.
+
 La app calcula sola la posición (1 a 4), la piedra que juega, la salida y el
 tipo de mano (Taller, Teoría, láminas 3, 4 y 12). Todo se puede filtrar, también
 quién lo puso y si la app jugaría lo mismo. La app **no cambia sus pesos sola**:

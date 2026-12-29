@@ -221,6 +221,14 @@ function momentoSugerido(nJugada, fichasEnMano) {
   return nJugada >= 17 ? "cierre" : "medio";
 }
 
+/* Un cuadre informativo (cuadreInformativo, en conocimiento.js) ya dice su tema
+   y lo que informa. */
+function clasDeCuadre(c, pensada) {
+  if (!c) return {};
+  return { temas: ["tema-cuadre-informativo"],
+           informa: !c.alSalidor ? ["no-gusta-" + c.palo] : ["gusta-" + c.palo].concat(pensada === "SPP" ? ["gusta-" + c.a] : []) };
+}
+
 /* ---------- filtros ----------
    filtros = {momento, temas:[], sistema, dificultad, origen, texto}
    Un eje vacio no filtra. Los temas son conjuncion: pide TODOS los marcados,
@@ -298,6 +306,6 @@ function clasDesdeTexto(txt) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { DICE, DEDUCIDOS, nombreInforma, quienLoPuso, deducir, MOMENTOS, TEMAS, SISTEMAS_CLAS, DIFICULTADES, ORIGENES, EJES,
                      idsDe, nombreDe, esValido, nombresTemas,
-                     normalizarClas, clasVacia, paraGuardar, erroresClas, momentoSugerido,
+                     normalizarClas, clasVacia, paraGuardar, erroresClas, momentoSugerido, clasDeCuadre,
                      pasa, filtrar, cuenta, hayFiltro, clasATexto, clasDesdeTexto };
 }
