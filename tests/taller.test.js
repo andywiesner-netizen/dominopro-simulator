@@ -28,4 +28,18 @@ casos.forEach(c => c.decisiones.forEach(d => {
     JSON.stringify(e.partida.manos[e.jugador].slice().sort()) === JSON.stringify(c.manos[d.jugador].fichas.map(norm).sort()));
 }));
 t("la solución de texto dice las dos que admite la lámina 19", E.solucionTextoEjercicio(T.find(e => e.id === "taller-practica-l19-a")) === "2-5 por la izquierda (o quizá 1-5)", E.solucionTextoEjercicio(T.find(e => e.id === "taller-practica-l19-a")));
+console.log("Lámina 24, con los criterios de Andy");
+{
+  const C = require("../conocimiento.js"), P = require("../partida.js");
+  const e = T.find(x => x.id === "taller-practica-l24-c"), o = I.opcionesIA(e), de = f => o.opciones.find(x => x.ficha === f);
+  t("la app juega 2-3", o.opciones[0].ficha === "2-3");
+  t("el 1-5 y el 1-6 no cuentan como ir por debajo: suben la mano", ["1-5", "1-6"].every(f =>
+    !de(f).razones.some(r => r.principio === "P7/P8") && de(f).contras.some(r => /^sube la mano.*te quedas sin mas$/.test(r.texto))));
+  ["clasico", "moderno", "combinado"].forEach(s => {
+    const p = JSON.parse(JSON.stringify(e.partida)); p.jugadores = { S: { sistema: s }, N: { sistema: s } };
+    t("en " + s + ", SPP", C.sugerirJugada(P.estadoPara(p, e.n - 1, 2)).pensada.marca === "SPP");
+  });
+  const sin = JSON.parse(JSON.stringify(e)); sin.partida.manos.N = ["2-3", "3-4", "0-0", "1-1", "1-5", "1-6", "0-4"];
+  t("sin fuerza en el 3, la llave se sigue guardando", I.opcionesIA(sin).opciones.find(x => x.ficha === "2-3").contras.some(r => r.principio === "llave" && r.peso < 0));
+}
 console.log(fallos ? "\n" + fallos + " FALLOS" : "\nTodo bien"); process.exit(fallos ? 1 : 0);

@@ -1136,7 +1136,14 @@ function sugerirJugada(estado) {
     // P5/P6 y P7/P8 - por encima del contrario, por debajo del compañero
     if (salidorContrario && refSalida !== null && (m.genera > refSalida || m.castiga > refSalida))
       suma(P.encimaSalidaContrario, "va por encima del " + refSalida + " con el que salio el contrario", "P5/P6");
-    if (salidorCompanero && refSalida !== null && (m.genera < refSalida || m.castiga < refSalida))
+    /* Lo que cuenta es a donde va la mano: castigar un uno poniendo un cinco,
+       con salida al dos del compañero, no es ir por debajo sino subirla (Andy,
+       lamina 24 de Practica). */
+    const sube = salidorCompanero && refSalida !== null && m.genera > refSalida;
+    if (sube && !tengoFuerza(m.genera))
+      razones.push({ peso: 0, aviso: true, principio: "P7/P8", texto: "sube la mano: abre " + NOMBRE_PALO[m.genera] +
+        ", por encima del " + refSalida + " con el que salio tu compañero" + (puedo(m.genera) ? "" : ", y te quedas sin mas") });
+    if (salidorCompanero && refSalida !== null && !sube && (m.genera < refSalida || m.castiga < refSalida))
       suma(P.debajoSalidaCompanero, "va por debajo del " + refSalida + " con el que salio tu compañero", "P7/P8");
 
     // Lecturas de pensada (informacion legitima: la marca esta en la mesa)
@@ -1176,7 +1183,12 @@ function sugerirJugada(estado) {
     else suma(P.sinRespuesta, "te quedas sin respuesta por ninguna punta", "falla");
 
     // C - guardar la llave: mi unica ficha de un numero abierto, teniendo otra jugada
-    if (llave && legales.length > 1)
+    // Salvo que con ella muestres tu palo fuerte y te quede respuesta por las
+    // dos puntas: ahi informa mas de lo que cuesta (Andy, lamina 24).
+    if (llave && legales.length > 1 && rI && rD && tengoFuerza(m.genera))
+      razones.push({ peso: 0, principio: "llave", texto: "gasta tu unica ficha de ese numero, pero muestra tu fuerza en " +
+        NOMBRE_PALO[m.genera] + " y te queda respuesta por las dos puntas" });
+    else if (llave && legales.length > 1)
       suma(P.gastarLlave, "gasta tu llave del " + NOMBRE_PALO[ends.find(n => (m.t[0] === n || m.t[1] === n) && misDelPalo(n) === 1)] +
         ", la unica que te queda de ese numero", "llave");
 
@@ -1255,7 +1267,7 @@ function sugerirJugada(estado) {
     creencias: creenciasContrarios,
     porQueNo: porQueNo,
     alternativas: evaluadas.slice(1).map(m => ({ ficha: m.ficha, punta: m.punta,
-      puntos: m.puntos, razones: m.razones.slice(0, 2) })),
+      puntos: m.puntos, razones: m.razones.filter((r, i) => i < 2 || r.aviso) })),
     contrasteIA: contrasteIA,
   };
 }
