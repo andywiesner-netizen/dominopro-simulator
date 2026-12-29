@@ -89,7 +89,9 @@ console.log("La app juega con el cuadre informativo");
     P0.cuadreInformativo = a; P0.cuadreEnganoso = b;
     return [Math.sign(r[3] - sin[3]), Math.sign(r[2] - sin[2])];
   };
-  eq("con dos cincos, empuja a cuadrar a 3", mira(["2-3", "0-5", "1-5", "0-1", "4-6", "0-4", "1-1"], "CPP"), [1, -1]);
+  eq("con tres cincos, empuja a cuadrar a 3", mira(["2-3", "0-5", "1-5", "4-5", "4-6", "0-4", "1-1"], "CPP"), [1, -1]);
+  eq("con el 5-5 solo, tambien", mira(["2-3", "5-5", "0-2", "0-1", "4-6", "0-4", "1-1"], "CPP"), [1, -1]);
+  eq("con dos cincos sin el doble, a 2", mira(["2-3", "0-5", "1-5", "0-1", "4-6", "0-4", "1-1"], "CPP"), [-1, 1]);
   eq("sin cincos, a 2", mira(["2-3", "0-6", "1-2", "0-1", "4-6", "0-4", "1-1"], "CPP"), [-1, 1]);
   eq("sin cincos, pero el compañero los jugó SPP: a 3", mira(["2-3", "0-6", "1-2", "0-1", "4-6", "0-4", "1-1"], "SPP"), [1, -1]);
   const cuadra = (mano, dada, tapa, pen) => {

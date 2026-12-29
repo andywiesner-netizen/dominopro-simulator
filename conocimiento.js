@@ -1081,10 +1081,10 @@ function sugerirJugada(estado) {
   const esLlave = t => ends.some(n => (t[0] === n || t[1] === n) && misDelPalo(n) === 1);
 
   /* Cuadre informativo (Andy): a quien cuadro le dice a mi compañero si me
-     interesan los de su palo. Me interesan si me quedan dos o mas, o si el lo
+     interesan los de su palo. Me interesan con tres o mas, o con el doble, o si el lo
      jugo SPP: entonces cuadro al salidor para que lo repita mas facil
-     (Practica, laminas 22, 27 y 28). Si jugo sin marca no se sabe, y con menos
-     de dos mias el criterio calla. */
+     (Practica, laminas 22, 27 y 28). Si jugo sin marca y a mi no me
+     interesan, no se sabe y el criterio calla. */
   const cuadreDe = m => m.nuevas[0] !== m.nuevas[1] ? null
     : cuadreInformativo(secuencia, yo, m.ficha, m.genera);
   // y lo que me dijo el mio, si fue el quien cuadro
@@ -1177,7 +1177,8 @@ function sugerirJugada(estado) {
     }
     const cua = cuadreDe(m);
     if (cua) {
-      const losMios = misDelPalo(cua.palo), interesan = losMios >= 2 || cua.companeroSPP, los = "los " + cua.palo + " de tu compañero";
+      const doble = mano.some(t => t[0] === cua.palo && t[1] === cua.palo);
+      const interesan = misDelPalo(cua.palo) >= 3 || doble || cua.companeroSPP, los = "los " + cua.palo + " de tu compañero";
       const seSabe = interesan || !!secuencia[1].pensada;
       if (!seSabe) razones.push({ peso: 0, principio: "cuadre", texto: "es un cuadre informativo, pero tu compañero jugo el " + cua.palo + " sin marca" });
       else if (cua.alSalidor === interesan)
